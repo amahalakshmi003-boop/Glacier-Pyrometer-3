@@ -123,6 +123,7 @@
 
           <div class="menu-actions">
             <button id="btn-play" class="btn btn-primary" type="button">Play</button>
+            <button id="btn-level-select" class="btn btn-secondary" type="button">Select Level</button>
             <button id="btn-instructions" class="btn btn-secondary" type="button">Instructions</button>
             <button id="btn-exit" class="btn btn-ghost" type="button">Exit</button>
           </div>
@@ -137,6 +138,24 @@
             <span>E / Click: Connect</span>
             <span>•</span>
             <span>F: Rotate Kiln</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Selection Screen -->
+      <section id="level-select-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel levels-panel">
+          <div class="ice-badge">EXPEDITION SECTORS</div>
+          <h2 class="panel-heading">Select Level</h2>
+          <p class="game-subtitle levels-subtitle">
+            Complete each sector to unlock the next challenge. Completed levels can be replayed anytime.
+          </p>
+
+          <div id="level-select-grid" class="level-select-grid"></div>
+
+          <div class="panel-actions">
+            <button id="btn-levels-back" class="btn btn-secondary" type="button">Back to Title</button>
+            <button id="btn-reset-progress" class="btn btn-ghost" type="button">Reset Progress</button>
           </div>
         </div>
       </section>
@@ -186,6 +205,7 @@
           <div class="menu-actions">
             <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
             <button id="btn-pause-reset" class="btn btn-secondary" type="button">Reset Current Level</button>
+            <button id="btn-pause-levels" class="btn btn-secondary" type="button">Select Level</button>
             <button id="btn-pause-title" class="btn btn-ghost" type="button">Title Screen</button>
           </div>
         </div>
@@ -226,7 +246,8 @@
           <div class="menu-actions">
             <button id="btn-retry-level" class="btn btn-primary hidden" type="button">Retry Current Level</button>
             <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
-            <button id="btn-end-title" class="btn btn-secondary" type="button">Title Screen</button>
+            <button id="btn-end-levels" class="btn btn-secondary" type="button">Select Level</button>
+            <button id="btn-end-title" class="btn btn-ghost" type="button">Title Screen</button>
           </div>
         </div>
       </section>

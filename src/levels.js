@@ -18,6 +18,7 @@
     {
       id: 1,
       name: 'Level 1: Basic Alignment',
+      difficulty: 'Tutorial',
       subtitle: 'Select a filament color, match Zone Z1 to its Red target, and keep the Fragile Core safe.',
       isTutorial: true,
       availableColors: ['red', 'blue'],
@@ -52,6 +53,7 @@
     {
       id: 2,
       name: 'Level 2: Dual Target Challenge',
+      difficulty: 'Easy',
       subtitle: 'Regulate both Kiln Zones across the split ice lanes before drifting fog and the clock close in.',
       availableColors: ['red', 'blue', 'green'],
       timeLimitSec: 75,
@@ -100,6 +102,7 @@
     {
       id: 3,
       name: 'Level 3: Frozen Crossroads',
+      difficulty: 'Medium',
       subtitle: 'Solve Z1 → Z2 → Z3 in sequence across interconnected ice bridges while dodging moving snowdrifts.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
       timeLimitSec: 115,
@@ -162,6 +165,7 @@
     {
       id: 4,
       name: 'Level 4: Blizzard Pressure',
+      difficulty: 'Hard',
       subtitle: 'Prioritize critical Kiln Zones, time shearing snow cornices, and beat the blizzard countdown.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
       timeLimitSec: 90,
@@ -230,6 +234,7 @@
     {
       id: 5,
       name: 'Level 5: Ultimate Pyrometer',
+      difficulty: 'Expert',
       subtitle: 'Regulate Z1 → Z5 in sequence across interconnected glacier lanes and protect all five cores.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
       timeLimitSec: 120,

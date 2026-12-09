@@ -551,6 +551,117 @@ body {
   width: min(94%, 830px);
 }
 
+.levels-panel {
+  width: min(95%, 920px);
+  max-height: 92%;
+  overflow-y: auto;
+}
+
+.levels-subtitle {
+  margin-bottom: 16px;
+}
+
+.level-select-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  text-align: left;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--ice-card);
+  border: 1px solid rgba(116, 226, 255, 0.3);
+  border-radius: 13px;
+  padding: 12px;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.level-card.unlocked:hover {
+  transform: translateY(-2px);
+  border-color: var(--ice-cyan);
+  box-shadow: 0 10px 24px rgba(10, 42, 72, 0.55);
+}
+
+.level-card.completed {
+  border-color: rgba(76, 232, 159, 0.58);
+}
+
+.level-card.locked {
+  opacity: 0.62;
+  background: rgba(8, 22, 38, 0.68);
+  border-color: rgba(116, 226, 255, 0.14);
+}
+
+.level-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.level-num {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--ice-cyan);
+}
+
+.diff-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.diff-tutorial { background: rgba(86, 232, 255, 0.18); color: #8ff4ff; border: 1px solid rgba(86, 232, 255, 0.45); }
+.diff-easy { background: rgba(76, 232, 159, 0.18); color: #84ffca; border: 1px solid rgba(76, 232, 159, 0.45); }
+.diff-medium { background: rgba(255, 212, 71, 0.18); color: #ffe485; border: 1px solid rgba(255, 212, 71, 0.48); }
+.diff-hard { background: rgba(255, 145, 77, 0.2); color: #ffc091; border: 1px solid rgba(255, 145, 77, 0.5); }
+.diff-expert { background: rgba(255, 90, 110, 0.22); color: #ffb3bc; border: 1px solid rgba(255, 90, 110, 0.55); }
+
+.level-card-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #effaff;
+  line-height: 1.25;
+}
+
+.level-card-meta {
+  font-size: 0.7rem;
+  color: var(--ice-muted);
+  line-height: 1.35;
+}
+
+.level-status-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.level-status-tag.tag-completed { color: #6ef5b8; }
+.level-status-tag.tag-unlocked { color: #84eaff; }
+.level-status-tag.tag-locked { color: #87a6bf; }
+
+.level-card-btn {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 0.74rem;
+  border-radius: 8px;
+}
+
+.level-card-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
+}
+
 .compact-panel {
   width: min(90%, 460px);
 }
@@ -864,6 +975,10 @@ body {
 
   .instructions-grid {
     grid-template-columns: 1fr;
+  }
+
+  .level-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hud {
