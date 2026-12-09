@@ -121,6 +121,8 @@
       this.levelIndex = 0;
       this.score = 0;
       this.totalCoresCollected = 0;
+      this._levelStartScore = 0;
+      this._levelStartCores = 0;
       this.mistakesUsed = 0;
       this.timeRemainingSec = 120;
       this.selectedColor = 'red'; // 'red' | 'blue' | 'green' | 'yellow'
@@ -129,6 +131,9 @@
       this.lastFrameTime = 0;
       this.rafId = null;
       this.dpr = 1;
+      this._initialized = false;
+      this._eventsBound = false;
+      this._resizeObserver = null;
       this._lastRenderedIntegrity = -1;
       this._zoneMeterNodes = [];
       this._toastTimer = 0;
@@ -191,6 +196,8 @@
     }
 
     init() {
+      if (this._initialized) return;
+      this._initialized = true;
       this._setupResponsiveCanvas();
       this._bindUIEvents();
       this._bindInputEvents();
@@ -200,6 +207,7 @@
     }
 
     _setupResponsiveCanvas() {
+      if (this._resizeObserver) return;
       const resizeCanvas = () => {
         const rect = this.stageEl.getBoundingClientRect();
         this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -209,13 +217,16 @@
 
       resizeCanvas();
       if (typeof ResizeObserver !== 'undefined') {
-        const observer = new ResizeObserver(resizeCanvas);
-        observer.observe(this.stageEl);
+        this._resizeObserver = new ResizeObserver(resizeCanvas);
+        this._resizeObserver.observe(this.stageEl);
+      } else {
+        this._resizeObserver = true;
       }
       window.addEventListener('resize', resizeCanvas);
     }
 
     _bindUIEvents() {
+      if (this._eventsBound) return;
       this.ui.btnPlay.addEventListener('click', () => {
         this.sound.playClick();
         this.startNewExpedition();
@@ -268,8 +279,7 @@
       this.ui.btnResetLevel.addEventListener('click', () => {
         if (this.state === STATES.PLAYING) {
           this.sound.playClick();
-          this._loadLevel(this.levelIndex, false);
-          this._showToast('LEVEL RESET', 'info');
+          this.restartCurrentLevel();
         }
       });
 
@@ -292,8 +302,7 @@
 
       this.ui.btnPauseReset.addEventListener('click', () => {
         this.sound.playClick();
-        this._loadLevel(this.levelIndex, false);
-        this._setState(STATES.PLAYING);
+        this.restartCurrentLevel();
       });
 
       this.ui.btnPauseTitle.addEventListener('click', () => {
@@ -311,14 +320,15 @@
       this.ui.btnNextLevel.addEventListener('click', () => {
         this.sound.playClick();
         this.levelIndex += 1;
+        this._levelStartScore = this.score;
+        this._levelStartCores = this.totalCoresCollected;
         this._loadLevel(this.levelIndex, false);
         this._setState(STATES.PLAYING);
       });
 
       this.ui.btnClearRestart.addEventListener('click', () => {
         this.sound.playClick();
-        this._loadLevel(this.levelIndex, true);
-        this._setState(STATES.PLAYING);
+        this.restartCurrentLevel();
       });
 
       this.ui.btnClearLevels.addEventListener('click', () => {
@@ -329,8 +339,7 @@
 
       this.ui.btnRetryLevel.addEventListener('click', () => {
         this.sound.playClick();
-        this._loadLevel(this.levelIndex, true);
-        this._setState(STATES.PLAYING);
+        this.restartCurrentLevel();
       });
 
       this.ui.btnPlayAgain.addEventListener('click', () => {
@@ -358,6 +367,8 @@
     }
 
     _bindInputEvents() {
+      if (this._eventsBound) return;
+      this._eventsBound = true;
       window.addEventListener('keydown', (e) => {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
         if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
@@ -384,8 +395,7 @@
           if (e.code === 'KeyF') this._rotateNearestKiln();
           if (e.code === 'KeyR') {
             this.sound.playClick();
-            this._loadLevel(this.levelIndex, false);
-            this._showToast('LEVEL RESET', 'info');
+            this.restartCurrentLevel();
           }
         }
 
@@ -725,6 +735,8 @@
       this.levelIndex = index;
       this.score = 0;
       this.totalCoresCollected = 0;
+      this._levelStartScore = 0;
+      this._levelStartCores = 0;
       this._loadLevel(index, true);
       if (lvl.isTutorial) {
         this._selectFilament('blue'); // Start Level 1 on Blue so player learns to select Red
@@ -732,6 +744,21 @@
         this._selectFilament((lvl.availableColors && lvl.availableColors[0]) || 'red');
       }
       this._setState(STATES.PLAYING);
+    }
+
+    restartCurrentLevel() {
+      const lvl = LEVELS[this.levelIndex];
+      if (!lvl) return;
+      this.score = this._levelStartScore;
+      this.totalCoresCollected = this._levelStartCores;
+      this._loadLevel(this.levelIndex, true);
+      if (lvl.isTutorial) {
+        this._selectFilament('blue');
+      } else {
+        this._selectFilament((lvl.availableColors && lvl.availableColors[0]) || 'red');
+      }
+      this._setState(STATES.PLAYING);
+      this._showToast('LEVEL RESTARTED', 'info');
     }
 
     _openLevelSelect() {
@@ -820,10 +847,16 @@
       this.cameraX = 0;
       this.particles = new ParticleSystem();
       this._lastRenderedIntegrity = -1;
+      this._toastTimer = 0;
+      this._finaleTimer = 0;
+      this._finaleSparkTimer = 0;
+      this.ui.actionToast.classList.add('hidden');
+      this.ui.meltVignette.classList.add('hidden');
       this._syncFilamentAvailability();
       this._buildZoneMeters();
       this.input.left = false;
       this.input.right = false;
+      this.input.pointerActive = false;
       this._syncHUD();
     }
 
@@ -897,12 +930,24 @@
       this.ui.tutorialText.textContent = msg;
     }
 
+    _stopLoop() {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
     _startLoop() {
+      this._stopLoop();
       this.lastFrameTime = performance.now();
       const tick = (now) => {
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
         this.lastFrameTime = now;
-        this.timeSec += dt;
+
+        // Freeze simulation & hazard animation time when paused
+        if (this.state !== STATES.PAUSED) {
+          this.timeSec += dt;
+        }
 
         this._update(dt);
         this._render();
@@ -914,6 +959,8 @@
 
     _update(dt) {
       if (!this.world || !this.player) return;
+
+      if (this.state === STATES.PAUSED) return;
 
       if (this._toastTimer > 0) {
         this._toastTimer -= dt;
