@@ -23,6 +23,10 @@
       this.activeFilament = 'red'; // 'red' | 'blue' | 'green' | 'yellow'
       this.invulnTimer = 0;
       this.walkCycle = 0;
+      this.scaleX = 1;
+      this.scaleY = 1;
+      this.wasOnGround = false;
+      this.scarfWave = 0;
       this.aimAngle = 0.22;
       this.lastSafeX = x;
       this.lastSafeY = y;
@@ -227,6 +231,20 @@
       if (this.onGround && Math.abs(this.vx) > 18) this.walkCycle += dt * 11;
       else this.walkCycle = 0;
 
+      // Landing squash-and-stretch + scarf animation
+      if (this.onGround && !this.wasOnGround) {
+        this.scaleX = 1.18;
+        this.scaleY = 0.84;
+        particles.spawnSnowBurst(this.x + this.w * 0.5, this.y + this.h, 5);
+      } else if (!this.onGround && this.wasOnGround && this.vy < 0) {
+        this.scaleX = 0.86;
+        this.scaleY = 1.16;
+      }
+      this.wasOnGround = this.onGround;
+      this.scaleX += (1 - this.scaleX) * Math.min(1, dt * 14);
+      this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
+      this.scarfWave += dt * (4 + Math.abs(this.vx) * 0.03);
+
       this._updatePyrometer(input, world);
     }
 
@@ -357,12 +375,28 @@
 
       const cx = this.x + this.w * 0.5;
       const cy = this.y + this.h * 0.5;
-      const legSwing = Math.sin(this.walkCycle) * 7;
+      const isMoving = this.onGround && Math.abs(this.vx) > 18;
+      const legSwing = isMoving ? Math.sin(this.walkCycle) * 7.5 : (!this.onGround ? (this.vy < 0 ? -4 : 4) : 0);
+      const bobY = isMoving ? -Math.abs(Math.sin(this.walkCycle)) * 2.4 : Math.sin(timeSec * 3) * 1.1;
+      const lean = Math.max(-0.12, Math.min(0.12, this.vx / 2600));
       const filament = CONFIG.PYROMETER.FILAMENTS[this.activeFilament] || CONFIG.PYROMETER.FILAMENTS.red;
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(this.facing, 1);
+      ctx.translate(cx, cy + this.h * 0.5 + bobY);
+      ctx.scale(this.facing * this.scaleX, this.scaleY);
+      ctx.rotate(lean);
+      ctx.translate(0, -this.h * 0.5);
+
+      // Fluttering alpine scarf trailing behind explorer
+      const scarfLift = Math.sin(this.scarfWave) * 3.5;
+      const scarfTail = -18 - Math.min(10, Math.abs(this.vx) * 0.03);
+      ctx.strokeStyle = '#56e8ff';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.quadraticCurveTo(scarfTail * 0.5, -10 + scarfLift, scarfTail, -5 - scarfLift * 0.6);
+      ctx.stroke();
 
       ctx.fillStyle = '#0e3352';
       ctx.strokeStyle = filament.color;

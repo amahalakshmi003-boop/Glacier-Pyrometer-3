@@ -31,6 +31,7 @@
         targetColor: 'blue',
         connectedColor: null,
         zoneMatched: false,
+        solidAnim: 0,
         crackProgress: 0,
         hovered: false,
         pulseFlash: 0
@@ -424,27 +425,30 @@
           twinkle: rand() * Math.PI * 2
         });
       }
-      for (let i = 0; i < 95; i++) {
+      for (let i = 0; i < 105; i++) {
+        const depth = 0.45 + Math.random() * 0.55;
         this.snowflakes.push({
           x: Math.random() * CONFIG.VIRTUAL_WIDTH,
           y: Math.random() * CONFIG.VIRTUAL_HEIGHT,
-          r: 1.2 + Math.random() * 2.4,
-          speedY: 26 + Math.random() * 44,
-          speedX: -14 - Math.random() * 20,
-          alpha: 0.22 + Math.random() * 0.52
+          r: (1.0 + Math.random() * 1.9) * depth,
+          depth,
+          speedY: (22 + Math.random() * 38) * depth,
+          speedX: (-10 - Math.random() * 18) * depth,
+          swayPhase: Math.random() * Math.PI * 2,
+          alpha: (0.2 + Math.random() * 0.52) * depth
         });
       }
     }
 
     _initFogBanks() {
       if (!this.fogEnabled) return;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 14; i++) {
         this.fogBanks.push({
-          x: (i * 220) % (this.worldEndX + 300),
-          y: 260 + (i % 4) * 76,
-          rx: 130 + (i % 3) * 55,
-          ry: 46 + (i % 2) * 22,
-          speed: 22 + (i % 4) * 8,
+          x: (i * 210) % (this.worldEndX + 300),
+          y: 245 + (i % 4) * 74,
+          rx: 135 + (i % 3) * 55,
+          ry: 44 + (i % 2) * 24,
+          speed: (i % 2 === 0 ? 1 : 0.72) * (20 + (i % 4) * 8),
           phase: i * 0.9
         });
       }
@@ -483,7 +487,9 @@
         }
       }
       for (const flake of this.snowflakes) {
-        flake.x += (flake.speedX + windPush * 2.2) * dt;
+        flake.swayPhase += dt * 1.8;
+        const sway = Math.sin(flake.swayPhase) * 14 * flake.depth;
+        flake.x += (flake.speedX + sway + windPush * 2.2 * flake.depth) * dt;
         flake.y += flake.speedY * dt;
         if (flake.x < -10) flake.x = CONFIG.VIRTUAL_WIDTH + 10;
         if (flake.x > CONFIG.VIRTUAL_WIDTH + 10) flake.x = -10;
@@ -495,6 +501,8 @@
 
       for (const b of this.bridges) {
         if (b.pulseFlash > 0) b.pulseFlash = Math.max(0, b.pulseFlash - dt * 2.5);
+        const targetAnim = b.state === 'solid' ? 1 : 0;
+        b.solidAnim += (targetAnim - b.solidAnim) * Math.min(1, dt * 7);
       }
 
       // Moving snow & moving ice obstacles patrol
@@ -950,6 +958,11 @@
 
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(b.x + 2, b.y, b.w - 4, 3);
+
+        // Travelling crystalline shimmer along solid ice bridge
+        const shimmerX = b.x + ((timeSec * 90 + b.x * 0.4) % Math.max(20, b.w - 28));
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.fillRect(shimmerX, b.y + 3, 24, 13);
       } else {
         const isCritical = b.tempState === 'critical';
         const grad = ctx.createLinearGradient(0, b.y, 0, b.y + 20);
@@ -1094,6 +1107,24 @@
       }
 
       ctx.translate(k.x, k.y);
+
+      // Lightweight glowing thermal halo around Kiln Station (no heavy shadowBlur)
+      const haloR = 46 + Math.sin(timeSec * 3.2) * 5;
+      const haloGrad = ctx.createRadialGradient(0, -28, 6, 0, -28, haloR);
+      const haloRgb =
+        k.tempState === 'critical'
+          ? '255, 90, 110'
+          : k.tempState === 'warning'
+          ? '255, 212, 71'
+          : k.regulated
+          ? '76, 232, 159'
+          : '86, 212, 255';
+      haloGrad.addColorStop(0, `rgba(${haloRgb}, 0.28)`);
+      haloGrad.addColorStop(1, `rgba(${haloRgb}, 0)`);
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(0, -28, haloR, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.fillStyle = '#18364f';
       ctx.strokeStyle = k.regulated ? '#4ce89f' : '#6eb8db';

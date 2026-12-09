@@ -50,6 +50,10 @@
         meltVignette: document.getElementById('melt-vignette'),
         hudTimer: document.getElementById('hud-timer'),
         hudScore: document.getElementById('hud-score'),
+        levelIntro: document.getElementById('level-intro'),
+        introBadge: document.getElementById('intro-badge'),
+        introTitle: document.getElementById('intro-title'),
+        introSub: document.getElementById('intro-sub'),
         tutorialBanner: document.getElementById('tutorial-banner'),
         tutorialText: document.getElementById('tutorial-text'),
         touchControls: document.getElementById('touch-controls'),
@@ -137,6 +141,7 @@
       this._lastRenderedIntegrity = -1;
       this._zoneMeterNodes = [];
       this._toastTimer = 0;
+      this._introTimer = 0;
       this._finaleTimer = 0;
       this._finaleSparkTimer = 0;
 
@@ -854,16 +859,29 @@
       this.particles = new ParticleSystem();
       this._lastRenderedIntegrity = -1;
       this._toastTimer = 0;
+      this._introTimer = 0;
       this._finaleTimer = 0;
       this._finaleSparkTimer = 0;
       this.ui.actionToast.classList.add('hidden');
       this.ui.meltVignette.classList.add('hidden');
+      this._triggerLevelIntro(lvl);
       this._syncFilamentAvailability();
       this._buildZoneMeters();
       this.input.left = false;
       this.input.right = false;
       this.input.pointerActive = false;
       this._syncHUD();
+    }
+
+    _triggerLevelIntro(lvl) {
+      this._introTimer = 2.75;
+      const diff = (lvl.difficulty || 'Normal').toUpperCase();
+      this.ui.introBadge.textContent = `LEVEL ${lvl.id} · ${diff}`;
+      this.ui.introTitle.textContent = lvl.name.replace(/^Level \d+:\s*/, '');
+      this.ui.introSub.textContent = lvl.subtitle;
+      this.ui.levelIntro.classList.remove('hidden', 'intro-animate');
+      void this.ui.levelIntro.offsetWidth;
+      this.ui.levelIntro.classList.add('intro-animate');
     }
 
     _toggleMute() {
@@ -902,6 +920,7 @@
       this.ui.hud.classList.toggle('hidden', !showHud);
       if (nextState !== STATES.PLAYING) {
         this.ui.meltVignette.classList.add('hidden');
+        this.ui.levelIntro.classList.add('hidden');
         this.sound.setAmbience(nextState === STATES.FINALE_ANIM ? 0.3 : 0);
       }
       this._syncTutorialBanner();
@@ -972,6 +991,13 @@
         this._toastTimer -= dt;
         if (this._toastTimer <= 0) {
           this.ui.actionToast.classList.add('hidden');
+        }
+      }
+
+      if (this._introTimer > 0 && this.state === STATES.PLAYING) {
+        this._introTimer -= dt;
+        if (this._introTimer <= 0) {
+          this.ui.levelIntro.classList.add('hidden');
         }
       }
 
