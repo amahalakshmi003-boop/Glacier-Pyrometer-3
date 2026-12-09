@@ -63,13 +63,18 @@
     },
 
     KILN: {
-      REGULATED_TEMP_C: -12,
-      STANDBY_TEMP_C: 2,
-      OVERHEAT_TEMP_C: 48,
-      HEAT_RISE_PER_MISMATCH: 2.8,  // % overheating risk per second per mismatched zone
-      MISMATCH_SPIKE: 12,           // instant % heat spike on connecting an incorrect color
-      HEAT_COOL_REGULATED: 24,      // % overheating risk recovery per second when regulated
-      CORE_MELT_RATE: 11            // % core melt per second when kiln risk >= 85%
+      SAFE_TARGET_C: -12,
+      STANDBY_TEMP_C: -4,
+      WARNING_TEMP_C: 25,
+      MAX_SAFE_TEMP_C: 50,
+      CORE_MELT_THRESHOLD_C: 60,
+      MIN_TEMP_C: -15,
+      MAX_TEMP_C: 85,
+      COOL_RATE_C: 18,              // °C/sec cooling when matched
+      BASE_HEAT_RISE_C: 1.9,        // °C/sec rise on initial level mismatches
+      ACTIVE_HEAT_RISE_C: 3.4,      // °C/sec rise when player creates a mismatch
+      MISMATCH_JUMP_C: 8,           // immediate °C jump on incorrect connection
+      CORE_MELT_RATE: 15            // % core integrity loss/sec when linked zone >= melt threshold
     },
 
     BRIDGE: {

@@ -1,6 +1,6 @@
 /**
- * Alpine Icefield Environment, Kiln-Zone Color Matching Logic, Overheating Risk,
- * and Fragile Core Protection Renderer for Crevasse Bridge Pyrometer.
+ * Alpine Icefield Environment, Per-Zone Kiln Temperature Management,
+ * and Fragile Core Melt Protection for Crevasse Bridge Pyrometer.
  */
 (function (global) {
   'use strict';
@@ -27,6 +27,7 @@
         ...b,
         state: 'unstable', // solid | unstable | collapsed
         tempC: CONFIG.KILN.STANDBY_TEMP_C,
+        tempState: 'safe', // safe | warning | critical
         targetColor: 'blue',
         connectedColor: null,
         zoneMatched: false,
@@ -37,10 +38,25 @@
 
       this.kilns = this.level.kilns.map((k) => ({
         ...k,
-        zones: k.zones.map((z) => ({ ...z })),
-        overheatRisk: 0, // 0..100
-        tempC: CONFIG.KILN.STANDBY_TEMP_C,
+        zones: k.zones.map((z) => {
+          const initTemp =
+            z.connectedColor === z.targetColor
+              ? CONFIG.KILN.SAFE_TARGET_C
+              : z.connectedColor
+              ? -2
+              : CONFIG.KILN.STANDBY_TEMP_C;
+          return {
+            ...z,
+            tempC: initTemp,
+            tempState: this.classifyTempState(initTemp),
+            playerMismatched: false,
+            matched: z.connectedColor !== null && z.connectedColor === z.targetColor
+          };
+        }),
+        peakTempC: CONFIG.KILN.STANDBY_TEMP_C,
+        tempState: 'safe',
         regulated: false,
+        mismatchCount: 0,
         steamTimer: 0,
         steamPuffs: [],
         nearPlayer: false
@@ -51,6 +67,7 @@
         collected: false,
         melted: false,
         melting: false,
+        tempC: CONFIG.KILN.STANDBY_TEMP_C,
         integrity: 100,
         phase: idx * 1.3
       }));
@@ -80,14 +97,24 @@
       this._initSnowAndStars();
     }
 
+    classifyTempState(tempC) {
+      if (tempC > CONFIG.KILN.MAX_SAFE_TEMP_C) return 'critical';
+      if (tempC > CONFIG.KILN.WARNING_TEMP_C) return 'warning';
+      return 'safe';
+    }
+
     _syncBridgesFromKilns() {
       for (const k of this.kilns) {
         let allMatched = true;
         let mismatchCount = 0;
+        let peakTemp = CONFIG.KILN.MIN_TEMP_C;
 
         for (const z of k.zones) {
           const matched = z.connectedColor !== null && z.connectedColor === z.targetColor;
           z.matched = matched;
+          z.tempState = this.classifyTempState(z.tempC);
+          if (z.tempC > peakTemp) peakTemp = z.tempC;
+
           if (!matched) {
             allMatched = false;
             if (z.connectedColor !== null) mismatchCount += 1;
@@ -99,14 +126,12 @@
               b.targetColor = z.targetColor;
               b.connectedColor = z.connectedColor;
               b.zoneMatched = matched;
+              b.tempC = z.tempC;
+              b.tempState = z.tempState;
               if (b.state !== 'collapsed') {
-                b.state = matched ? 'solid' : 'unstable';
-                b.crackProgress = 0;
-                b.tempC = matched
-                  ? CONFIG.KILN.REGULATED_TEMP_C
-                  : z.connectedColor
-                  ? Math.round(14 + k.overheatRisk * 0.35)
-                  : CONFIG.KILN.STANDBY_TEMP_C;
+                // Bridge is solid only when filament matches AND temperature is within safe limit
+                b.state = matched && z.tempC <= CONFIG.KILN.MAX_SAFE_TEMP_C ? 'solid' : 'unstable';
+                if (b.state === 'solid') b.crackProgress = 0;
               }
             }
           }
@@ -114,6 +139,8 @@
 
         k.regulated = allMatched;
         k.mismatchCount = mismatchCount;
+        k.peakTempC = peakTemp;
+        k.tempState = this.classifyTempState(peakTemp);
       }
     }
 
@@ -127,6 +154,15 @@
       }
 
       zone.connectedColor = color;
+      const isMatch = color === zone.targetColor;
+
+      if (isMatch) {
+        zone.playerMismatched = false;
+      } else {
+        zone.playerMismatched = true;
+        zone.tempC = Math.min(CONFIG.KILN.MAX_TEMP_C, zone.tempC + CONFIG.KILN.MISMATCH_JUMP_C);
+      }
+
       this._syncBridgesFromKilns();
 
       if (zone.bridgeId) {
@@ -134,20 +170,18 @@
         if (b) b.pulseFlash = 1;
       }
 
-      if (zone.matched) {
+      if (isMatch) {
         return {
           ok: true,
           matched: true,
-          message: `${zone.label} MATCHED (${color.toUpperCase()}) · REGULATED`
+          message: `${zone.label} MATCHED (${color.toUpperCase()}) · STABILIZING TEMP`
         };
       }
 
-      // Incorrect combination increases overheating risk immediately
-      kiln.overheatRisk = Math.min(100, kiln.overheatRisk + CONFIG.KILN.MISMATCH_SPIKE);
       return {
         ok: true,
         matched: false,
-        message: `${zone.label} MISMATCH — OVERHEAT RISK RISING!`
+        message: `${zone.label} MISMATCH (+${CONFIG.KILN.MISMATCH_JUMP_C}°C) · TEMP RISING!`
       };
     }
 
@@ -155,7 +189,6 @@
       if (!kiln || kiln.zones.length === 0) return { ok: false, reason: 'NO KILN ZONES' };
 
       if (kiln.zones.length >= 2) {
-        // Rotate connected colors across all zones in this Kiln manifold
         const colors = kiln.zones.map((z) => z.connectedColor);
         const allNull = colors.every((c) => c === null);
         if (allNull) {
@@ -168,31 +201,52 @@
           kiln.zones[0].connectedColor = last;
         }
       } else {
-        // Single-zone Kiln: rotate through Red -> Blue -> Green -> Yellow
         const z = kiln.zones[0];
         const order = CONFIG.PYROMETER.COLOR_ORDER;
         const idx = order.indexOf(z.connectedColor);
         z.connectedColor = order[(idx + 1) % order.length];
       }
 
-      this._syncBridgesFromKilns();
       for (const z of kiln.zones) {
+        if (z.connectedColor !== null && z.connectedColor !== z.targetColor) {
+          z.playerMismatched = true;
+          z.tempC = Math.min(CONFIG.KILN.MAX_TEMP_C, z.tempC + 4);
+        } else {
+          z.playerMismatched = false;
+        }
         if (z.bridgeId) {
           const b = this.bridges.find((item) => item.id === z.bridgeId);
           if (b) b.pulseFlash = 1;
         }
-        if (z.connectedColor !== null && !z.matched) {
-          kiln.overheatRisk = Math.min(100, kiln.overheatRisk + CONFIG.KILN.MISMATCH_SPIKE * 0.6);
-        }
       }
+
+      this._syncBridgesFromKilns();
 
       return {
         ok: true,
         regulated: kiln.regulated,
         message: kiln.regulated
-          ? 'FILAMENTS ROTATED · KILN REGULATED!'
-          : 'FILAMENTS ROTATED · CHECK TARGET COLORS'
+          ? 'FILAMENTS ROTATED · KILN TEMPERATURE STABILIZING'
+          : 'FILAMENTS ROTATED · MISMATCHED ZONES HEATING'
       };
+    }
+
+    getAllZones() {
+      const list = [];
+      for (const k of this.kilns) {
+        for (const z of k.zones) {
+          list.push(z);
+        }
+      }
+      return list;
+    }
+
+    getPeakKilnTemp() {
+      let peak = CONFIG.KILN.MIN_TEMP_C;
+      for (const k of this.kilns) {
+        if (k.peakTempC > peak) peak = k.peakTempC;
+      }
+      return peak;
     }
 
     areAllCoresCollected() {
@@ -201,14 +255,6 @@
 
     areAllKilnsRegulated() {
       return this.kilns.every((k) => k.regulated);
-    }
-
-    getMaxOverheatRisk() {
-      let max = 0;
-      for (const k of this.kilns) {
-        if (k.overheatRisk > max) max = k.overheatRisk;
-      }
-      return max;
     }
 
     spawnFloatingText(x, y, text, color = '#90f7ff') {
@@ -223,25 +269,22 @@
     }
 
     getInteractiveAt(worldX, worldY) {
-      // 1. Check specific Kiln Zone slots & Rotate Hub on each Kiln Station
       for (const k of this.kilns) {
         const zoneCount = k.zones.length;
-        const startX = k.x - ((zoneCount - 1) * 44) * 0.5;
+        const startX = k.x - ((zoneCount - 1) * 48) * 0.5;
         for (let i = 0; i < zoneCount; i++) {
-          const zx = startX + i * 44;
-          const zy = k.y - 96;
-          if (Math.hypot(worldX - zx, worldY - zy) <= 20) {
+          const zx = startX + i * 48;
+          const zy = k.y - 98;
+          if (Math.hypot(worldX - zx, worldY - zy) <= 22) {
             return { type: 'kilnZone', kiln: k, zone: k.zones[i] };
           }
         }
 
-        // Kiln body or Rotate button -> rotates connections or targets first unmatched zone
         if (worldX >= k.x - 36 && worldX <= k.x + 36 && worldY >= k.y - 76 && worldY <= k.y + 8) {
           return { type: 'kiln', kiln: k };
         }
       }
 
-      // 2. Check Bridges and Crevasse-Bridge Pyrometer Assemblies (linked to a Kiln Zone!)
       for (const b of this.bridges) {
         const mountX = b.pyrometerSide === 'right' ? b.x + b.w + 18 : b.x - 18;
         const hitBridge =
@@ -261,7 +304,6 @@
         }
       }
 
-      // 3. Check Outpost Beacon
       if (
         worldX >= this.beacon.x - 34 &&
         worldX <= this.beacon.x + 34 &&
@@ -291,10 +333,9 @@
           this.crevasses.push({
             x: left.x + left.w,
             w: right.x - (left.x + left.w),
-            leftY: left.y,
-            rightY: left.y === right.y ? right.y : Math.min(left.y, right.y),
             lY: left.y,
-            rY: right.y
+            rY: right.y,
+            rightY: Math.min(left.y, right.y)
           });
         }
       }
@@ -369,28 +410,35 @@
         if (b.pulseFlash > 0) b.pulseFlash = Math.max(0, b.pulseFlash - dt * 2.5);
       }
 
-      // Kiln overheating simulation & steam puffs
+      // Per-zone Kiln temperature update
       for (const k of this.kilns) {
         k.nearPlayer =
           Math.abs(playerCenterX - k.x) < 76 && Math.abs(playerCenterY - (k.y - 34)) < 85;
 
         if (isGameplayActive) {
-          if (k.regulated) {
-            k.overheatRisk = Math.max(0, k.overheatRisk - CONFIG.KILN.HEAT_COOL_REGULATED * dt);
-          } else if (k.mismatchCount > 0) {
-            k.overheatRisk = Math.min(
-              100,
-              k.overheatRisk + k.mismatchCount * CONFIG.KILN.HEAT_RISE_PER_MISMATCH * dt
-            );
+          for (const z of k.zones) {
+            if (z.connectedColor !== null && z.connectedColor === z.targetColor) {
+              // Correct match stabilizes & cools zone toward SAFE_TARGET_C (-12°C)
+              if (z.tempC > CONFIG.KILN.SAFE_TARGET_C) {
+                z.tempC = Math.max(CONFIG.KILN.SAFE_TARGET_C, z.tempC - CONFIG.KILN.COOL_RATE_C * dt);
+              }
+            } else if (z.connectedColor !== null) {
+              // Incorrect match increases zone temperature past MAX_SAFE_TEMP_C
+              const rate = z.playerMismatched
+                ? CONFIG.KILN.ACTIVE_HEAT_RISE_C
+                : CONFIG.KILN.BASE_HEAT_RISE_C;
+              z.tempC = Math.min(CONFIG.KILN.MAX_TEMP_C, z.tempC + rate * dt);
+            } else {
+              // Unlinked zone gently drifts toward standby temperature
+              if (z.tempC > CONFIG.KILN.STANDBY_TEMP_C) {
+                z.tempC = Math.max(CONFIG.KILN.STANDBY_TEMP_C, z.tempC - 4 * dt);
+              }
+            }
           }
         }
 
-        k.tempC = k.regulated
-          ? CONFIG.KILN.REGULATED_TEMP_C
-          : Math.round(CONFIG.KILN.STANDBY_TEMP_C + (k.overheatRisk / 100) * CONFIG.KILN.OVERHEAT_TEMP_C);
-
         k.steamTimer += dt;
-        if (k.steamTimer > (k.overheatRisk > 50 ? 0.16 : 0.42)) {
+        if (k.steamTimer > (k.tempState === 'critical' ? 0.14 : k.tempState === 'warning' ? 0.25 : 0.45)) {
           k.steamTimer = 0;
           k.steamPuffs.push({
             x: k.x + 18 + (Math.random() - 0.5) * 6,
@@ -414,14 +462,17 @@
 
       this._syncBridgesFromKilns();
 
-      // Protect Fragile Glowing Cores from melting when their Kiln overheats
+      // Fragile Cores: must remain below CORE_MELT_THRESHOLD_C (60°C)
       for (const c of this.cores) {
         if (c.collected || c.melted) continue;
         c.phase += dt * 2.4;
 
         if (isGameplayActive) {
           const linkedKiln = this.kilns.find((k) => k.id === c.kilnId);
-          if (linkedKiln && !linkedKiln.regulated && linkedKiln.overheatRisk >= 85) {
+          const kilnTemp = linkedKiln ? linkedKiln.peakTempC : CONFIG.KILN.STANDBY_TEMP_C;
+          c.tempC += (kilnTemp - c.tempC) * Math.min(1, dt * 3);
+
+          if (kilnTemp >= CONFIG.KILN.CORE_MELT_THRESHOLD_C) {
             c.melting = true;
             c.integrity = Math.max(0, c.integrity - CONFIG.KILN.CORE_MELT_RATE * dt);
             if (c.integrity <= 0) {
@@ -748,11 +799,11 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(b.x + 2, b.y, b.w - 4, 3);
       } else {
-        const isMismatch = b.connectedColor !== null;
+        const isCritical = b.tempState === 'critical';
         const grad = ctx.createLinearGradient(0, b.y, 0, b.y + 20);
-        grad.addColorStop(0, isMismatch ? '#ffd8b0' : '#d5ecfa');
-        grad.addColorStop(0.55, isMismatch ? '#ff8b4a' : '#7ba6c4');
-        grad.addColorStop(1, isMismatch ? '#8a3519' : '#3a5d78');
+        grad.addColorStop(0, isCritical ? '#ffc8c8' : '#ffd8b0');
+        grad.addColorStop(0.55, isCritical ? '#ff5a6e' : b.connectedColor ? '#ff9f4a' : '#7ba6c4');
+        grad.addColorStop(1, isCritical ? '#7a1925' : b.connectedColor ? '#8a3519' : '#3a5d78');
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.roundRect(b.x, b.y + 2, b.w, 16, 5);
@@ -785,17 +836,23 @@
       const targetMeta = CONFIG.PYROMETER.FILAMENTS[b.targetColor] || CONFIG.PYROMETER.FILAMENTS.blue;
       const connMeta = b.connectedColor ? CONFIG.PYROMETER.FILAMENTS[b.connectedColor] : null;
 
-      let stateColor = '#7fc2e8';
-      let stateTag = 'UNLINKED';
+      let stateColor = '#4ce89f';
+      let stateTag = 'SAFE';
       if (b.state === 'collapsed') {
-        stateColor = '#ff6b6b';
+        stateColor = '#ff5a6e';
         stateTag = 'COLLAPSED';
+      } else if (b.tempState === 'critical') {
+        stateColor = '#ff5a6e';
+        stateTag = 'CRITICAL';
+      } else if (b.tempState === 'warning') {
+        stateColor = '#ffd447';
+        stateTag = 'WARNING';
       } else if (b.zoneMatched) {
         stateColor = '#4ce89f';
-        stateTag = '✓ SOLID';
-      } else if (b.connectedColor) {
-        stateColor = '#ff6b6b';
-        stateTag = '✕ MISMATCH';
+        stateTag = '✓ SAFE';
+      } else {
+        stateColor = '#7fc2e8';
+        stateTag = 'STANDBY';
       }
 
       ctx.save();
@@ -835,7 +892,6 @@
         ctx.globalAlpha = 1;
       }
 
-      // Pyrometer Target & Status Readout Bezel
       const boxX = mountX - 38;
       const boxY = mountY - 92;
       ctx.fillStyle = 'rgba(5, 19, 34, 0.92)';
@@ -846,7 +902,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // Target swatch dot + temperature
       ctx.fillStyle = targetMeta.color;
       ctx.beginPath();
       ctx.arc(boxX + 12, boxY + 11, 5, 0, Math.PI * 2);
@@ -855,7 +910,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px "Cascadia Code", Consolas, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`${b.tempC}°C`, boxX + 22, boxY + 15);
+      ctx.fillText(`${Math.round(b.tempC)}°C`, boxX + 22, boxY + 15);
 
       ctx.fillStyle = stateColor;
       ctx.font = 'bold 9px "Segoe UI", sans-serif';
@@ -870,8 +925,10 @@
       for (const p of k.steamPuffs) {
         const alpha = (p.life / p.maxLife) * 0.44;
         ctx.fillStyle =
-          k.overheatRisk > 50
-            ? `rgba(255, 145, 92, ${alpha})`
+          k.tempState === 'critical'
+            ? `rgba(255, 110, 110, ${alpha})`
+            : k.tempState === 'warning'
+            ? `rgba(255, 204, 110, ${alpha})`
             : `rgba(186, 232, 255, ${alpha})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -880,25 +937,26 @@
 
       ctx.translate(k.x, k.y);
 
-      // Exhaust chimney
       ctx.fillStyle = '#18364f';
       ctx.strokeStyle = k.regulated ? '#4ce89f' : '#6eb8db';
       ctx.lineWidth = 1.5;
       ctx.fillRect(14, -72, 11, 32);
       ctx.strokeRect(14, -72, 11, 32);
 
-      // Base plinth
       ctx.fillStyle = '#102940';
       ctx.beginPath();
       ctx.roundRect(-30, -10, 60, 10, 3);
       ctx.fill();
 
-      // Insulated dome Kiln housing
-      const borderCol = k.regulated
-        ? '#4ce89f'
-        : k.overheatRisk > 60
-        ? '#ff5a6e'
-        : CONFIG.THEME.KILN_TRIM;
+      const borderCol =
+        k.tempState === 'critical'
+          ? '#ff5a6e'
+          : k.tempState === 'warning'
+          ? '#ffd447'
+          : k.regulated
+          ? '#4ce89f'
+          : CONFIG.THEME.KILN_TRIM;
+
       ctx.fillStyle = CONFIG.THEME.KILN_BODY;
       ctx.strokeStyle = borderCol;
       ctx.lineWidth = 2.2;
@@ -907,13 +965,15 @@
       ctx.fill();
       ctx.stroke();
 
-      // Glowing ember viewport
-      const pulse = 0.78 + Math.sin(timeSec * (k.overheatRisk > 40 ? 9 : 3)) * 0.2;
-      ctx.fillStyle = k.regulated
-        ? `rgba(76, 232, 159, ${pulse})`
-        : k.mismatchCount > 0
-        ? `rgba(255, 90, 110, ${pulse})`
-        : `rgba(86, 212, 255, ${pulse * 0.8})`;
+      const pulse = 0.78 + Math.sin(timeSec * (k.tempState === 'critical' ? 10 : 3)) * 0.2;
+      ctx.fillStyle =
+        k.tempState === 'critical'
+          ? `rgba(255, 90, 110, ${pulse})`
+          : k.tempState === 'warning'
+          ? `rgba(255, 212, 71, ${pulse})`
+          : k.regulated
+          ? `rgba(76, 232, 159, ${pulse})`
+          : `rgba(86, 212, 255, ${pulse * 0.8})`;
       ctx.beginPath();
       ctx.arc(0, -30, 9, Math.PI, 0);
       ctx.lineTo(9, -22);
@@ -921,33 +981,38 @@
       ctx.closePath();
       ctx.fill();
 
-      // Overheat Risk Gauge Bar on Kiln front
+      // Kiln Peak Temperature Bar with 50°C Max Safe Marker
       ctx.fillStyle = 'rgba(4, 14, 24, 0.9)';
-      ctx.fillRect(-18, -16, 36, 5);
-      const heatW = Math.round((k.overheatRisk / 100) * 36);
-      ctx.fillStyle =
-        k.overheatRisk > 75 ? '#ff5a6e' : k.overheatRisk > 35 ? '#ffd447' : '#4ce89f';
-      ctx.fillRect(-18, -16, heatW, 5);
+      ctx.fillRect(-19, -17, 38, 6);
+      const norm = Math.max(
+        0,
+        Math.min(1, (k.peakTempC - CONFIG.KILN.MIN_TEMP_C) / (CONFIG.KILN.MAX_TEMP_C - CONFIG.KILN.MIN_TEMP_C))
+      );
+      ctx.fillStyle = borderCol;
+      ctx.fillRect(-19, -17, Math.round(norm * 38), 6);
+      const maxSafeX = -19 + Math.round(((CONFIG.KILN.MAX_SAFE_TEMP_C - CONFIG.KILN.MIN_TEMP_C) / (CONFIG.KILN.MAX_TEMP_C - CONFIG.KILN.MIN_TEMP_C)) * 38);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(maxSafeX, -18, 1.5, 8);
 
-      // Kiln Zone Target-vs-Connected Color Sockets above Kiln
+      // Kiln Zones with Live Temperature Value & State
       const zCount = k.zones.length;
-      const startX = -((zCount - 1) * 44) * 0.5;
+      const startX = -((zCount - 1) * 48) * 0.5;
       for (let i = 0; i < zCount; i++) {
         const z = k.zones[i];
-        const zx = startX + i * 44;
-        const zy = -96;
+        const zx = startX + i * 48;
+        const zy = -98;
         const targetMeta = CONFIG.PYROMETER.FILAMENTS[z.targetColor];
         const connMeta = z.connectedColor ? CONFIG.PYROMETER.FILAMENTS[z.connectedColor] : null;
+        const zStateCol =
+          z.tempState === 'critical' ? '#ff5a6e' : z.tempState === 'warning' ? '#ffd447' : '#4ce89f';
 
-        // Wire stem to zone socket
-        ctx.strokeStyle = z.matched ? '#4ce89f' : '#659bbf';
+        ctx.strokeStyle = z.matched ? '#4ce89f' : zStateCol;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(zx * 0.5, -52);
         ctx.lineTo(zx, zy + 16);
         ctx.stroke();
 
-        // Outer Target Color Ring
         ctx.fillStyle = '#081b2e';
         ctx.strokeStyle = targetMeta.color;
         ctx.lineWidth = 4;
@@ -956,7 +1021,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Inner Connected Filament Core
         if (connMeta) {
           ctx.fillStyle = connMeta.color;
           ctx.beginPath();
@@ -972,7 +1036,6 @@
           ctx.setLineDash([]);
         }
 
-        // Match / Mismatch Status Badge
         if (z.matched) {
           ctx.fillStyle = '#4ce89f';
           ctx.beginPath();
@@ -993,11 +1056,10 @@
           ctx.fillText('✕', zx + 12, zy - 9);
         }
 
-        // Zone label + Target Color hint
-        ctx.fillStyle = '#d8f4ff';
-        ctx.font = 'bold 9px "Segoe UI", sans-serif';
+        ctx.fillStyle = zStateCol;
+        ctx.font = 'bold 9px "Cascadia Code", Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`${z.label}:${targetMeta.label}`, zx, zy + 26);
+        ctx.fillText(`${z.label} ${Math.round(z.tempC)}°C`, zx, zy + 26);
       }
 
       if (k.nearPlayer) {
@@ -1005,14 +1067,14 @@
         ctx.strokeStyle = '#7fe8ff';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(-64, -138, 128, 20, 6);
+        ctx.roundRect(-64, -142, 128, 20, 6);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('[E] APPLY  ·  [F] ROTATE', 0, -125);
+        ctx.fillText('[E] APPLY  ·  [F] ROTATE', 0, -129);
       }
       ctx.restore();
     }
@@ -1022,9 +1084,8 @@
       ctx.save();
       ctx.translate(c.x, c.y);
 
-      // Containment pedestal
       ctx.fillStyle = '#163f63';
-      ctx.strokeStyle = c.melting ? '#ff6b6b' : '#73d6f7';
+      ctx.strokeStyle = c.melting ? '#ff5a6e' : '#73d6f7';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(-16, 48);
@@ -1035,24 +1096,23 @@
       ctx.fill();
       ctx.stroke();
 
-      // Core Melt Protection Bar when threatened
       if (c.melting || c.integrity < 99) {
         ctx.fillStyle = 'rgba(8, 22, 36, 0.9)';
-        ctx.fillRect(-18, 24, 36, 5);
+        ctx.fillRect(-20, 24, 40, 5);
         ctx.fillStyle = c.integrity < 45 ? '#ff5a6e' : '#ffd447';
-        ctx.fillRect(-18, 24, Math.round((c.integrity / 100) * 36), 5);
+        ctx.fillRect(-20, 24, Math.round((c.integrity / 100) * 40), 5);
 
-        ctx.fillStyle = '#ff9885';
+        ctx.fillStyle = '#ff8b96';
         ctx.font = 'bold 9px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('MELTING!', 0, -25);
+        ctx.fillText(`MELTING ${Math.round(c.tempC)}°C`, 0, -25);
       }
 
       ctx.translate(0, floatY);
 
       ctx.save();
       ctx.rotate(timeSec * 0.9 + c.phase);
-      ctx.strokeStyle = c.melting ? 'rgba(255, 110, 110, 0.85)' : 'rgba(142, 249, 255, 0.65)';
+      ctx.strokeStyle = c.melting ? 'rgba(255, 90, 110, 0.85)' : 'rgba(142, 249, 255, 0.65)';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([7, 5]);
       ctx.beginPath();
@@ -1060,7 +1120,7 @@
       ctx.stroke();
       ctx.restore();
 
-      const glowCol = c.melting ? '#ff7066' : '#74f5ff';
+      const glowCol = c.melting ? '#ff5a6e' : '#74f5ff';
       ctx.shadowColor = glowCol;
       ctx.shadowBlur = 20;
       const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);

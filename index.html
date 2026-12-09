@@ -25,14 +25,13 @@
                 <span class="hud-label">CORES</span>
                 <span id="hud-cores" class="hud-mono">0 / 2</span>
               </div>
-              <div class="heat-wrap" title="Peak Kiln Overheating Risk">
-                <span class="hud-label">HEAT</span>
-                <div class="heat-track">
-                  <div id="hud-heat-fill" class="heat-fill"></div>
-                </div>
-                <span id="hud-heat-pct" class="hud-mono">0%</span>
+              <div class="heat-wrap" title="Peak Kiln Temperature (Max Safe: 50°C)">
+                <span class="hud-label">PEAK</span>
+                <span id="hud-peak-temp" class="hud-mono">-4°C</span>
+                <span id="hud-temp-state" class="temp-badge state-safe">SAFE</span>
               </div>
             </div>
+            <div id="hud-zone-meters" class="zone-meters" aria-label="Kiln Zone Temperature Meters"></div>
           </div>
         </div>
 

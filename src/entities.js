@@ -285,11 +285,12 @@
 
       if (hitBridge) {
         const targetLabel = (CONFIG.PYROMETER.FILAMENTS[hitBridge.targetColor]?.label) || 'BLUE';
-        if (hitBridge.zoneMatched) {
+        const stateTag = hitBridge.tempState.toUpperCase();
+        if (hitBridge.zoneMatched && hitBridge.state === 'solid') {
           this.pyrometerReading = {
             tempC: hitBridge.tempC,
-            label: `MATCHED (${targetLabel}) · SOLID`,
-            status: 'matched',
+            label: `${stateTag} · MATCHED (${targetLabel})`,
+            status: hitBridge.tempState,
             hitX,
             hitY,
             targetBridge: hitBridge
@@ -297,8 +298,8 @@
         } else if (hitBridge.connectedColor) {
           this.pyrometerReading = {
             tempC: hitBridge.tempC,
-            label: `MISMATCH · NEEDS ${targetLabel}`,
-            status: 'mismatch',
+            label: `${stateTag} · NEEDS ${targetLabel}`,
+            status: hitBridge.tempState === 'safe' ? 'warning' : hitBridge.tempState,
             hitX,
             hitY,
             targetBridge: hitBridge
@@ -306,8 +307,8 @@
         } else {
           this.pyrometerReading = {
             tempC: hitBridge.tempC,
-            label: `UNLINKED · NEEDS ${targetLabel}`,
-            status: 'unlinked',
+            label: `STANDBY · NEEDS ${targetLabel}`,
+            status: hitBridge.tempState,
             hitX,
             hitY,
             targetBridge: hitBridge
@@ -316,7 +317,7 @@
       } else if (hitSurface) {
         this.pyrometerReading = {
           tempC: -12,
-          label: 'SOLID GLACIER ICE',
+          label: 'SAFE · SOLID GLACIER ICE',
           status: 'safe',
           hitX,
           hitY,

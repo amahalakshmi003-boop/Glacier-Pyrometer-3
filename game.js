@@ -29,8 +29,9 @@
         hudLevel: document.getElementById('hud-level'),
         hudIntegrity: document.getElementById('hud-integrity'),
         hudCores: document.getElementById('hud-cores'),
-        hudHeatFill: document.getElementById('hud-heat-fill'),
-        hudHeatPct: document.getElementById('hud-heat-pct'),
+        hudPeakTemp: document.getElementById('hud-peak-temp'),
+        hudTempState: document.getElementById('hud-temp-state'),
+        hudZoneMeters: document.getElementById('hud-zone-meters'),
         pyroPill: document.getElementById('pyrometer-pill'),
         pyroTemp: document.getElementById('pyro-temp'),
         pyroLabel: document.getElementById('pyro-label'),
@@ -101,6 +102,7 @@
       this.rafId = null;
       this.dpr = 1;
       this._lastRenderedIntegrity = -1;
+      this._zoneMeterNodes = [];
       this._toastTimer = 0;
 
       this.input = {
@@ -565,6 +567,7 @@
       this.cameraX = 0;
       this.particles = new ParticleSystem();
       this._lastRenderedIntegrity = -1;
+      this._buildZoneMeters();
       this.input.left = false;
       this.input.right = false;
       this._syncHUD();
@@ -664,7 +667,11 @@
         if (c.collected) continue;
         if (c.melted) {
           this.sound.playDamage();
-          this._showEndScreen(false, 'A Kiln overheated and melted a Fragile Glowing Core! Match filament colors to regulate Kilns.');
+          this._showEndScreen(
+            false,
+            `Core melted above ${CONFIG.KILN.CORE_MELT_THRESHOLD_C}°C! Match filament colors to keep Kilns below ${CONFIG.KILN.MAX_SAFE_TEMP_C}°C.`,
+            'Fragile Core Melted!'
+          );
           return;
         }
         if (Math.hypot(c.x - px, c.y - py) < 38) {
@@ -747,9 +754,9 @@
       }
     }
 
-    _showEndScreen(victory, customReason = null) {
-      this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'EXPEDITION HALTED';
-      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : 'Thermal Failure';
+    _showEndScreen(victory, customReason = null, customTitle = null) {
+      this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'GAME OVER';
+      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : (customTitle || 'Thermal Failure');
       this.ui.endSummary.textContent = victory
         ? 'You matched every filament color, regulated all Kiln Stations, and protected every Fragile Glowing Core.'
         : customReason || 'Recalibrate the Kiln Zones and try again.';
@@ -760,6 +767,48 @@
       this._setState(victory ? STATES.VICTORY : STATES.GAMEOVER);
     }
 
+    _buildZoneMeters() {
+      this.ui.hudZoneMeters.innerHTML = '';
+      this._zoneMeterNodes = [];
+      for (const z of this.world.getAllZones()) {
+        const meta = CONFIG.PYROMETER.FILAMENTS[z.targetColor];
+        const meter = document.createElement('div');
+        meter.className = 'zone-meter state-safe';
+        meter.title = `${z.label} Target: ${meta.label} (Max Safe: ${CONFIG.KILN.MAX_SAFE_TEMP_C}°C)`;
+
+        const dot = document.createElement('span');
+        dot.className = 'zone-dot';
+        dot.style.background = meta.color;
+
+        const idSpan = document.createElement('span');
+        idSpan.className = 'zone-id';
+        idSpan.textContent = z.label;
+
+        const track = document.createElement('div');
+        track.className = 'zone-bar-track';
+
+        const fill = document.createElement('div');
+        fill.className = 'zone-bar-fill';
+
+        const limit = document.createElement('div');
+        limit.className = 'zone-bar-limit';
+        track.appendChild(fill);
+        track.appendChild(limit);
+
+        const val = document.createElement('span');
+        val.className = 'zone-temp-val';
+        val.textContent = `${Math.round(z.tempC)}°C`;
+
+        meter.appendChild(dot);
+        meter.appendChild(idSpan);
+        meter.appendChild(track);
+        meter.appendChild(val);
+        this.ui.hudZoneMeters.appendChild(meter);
+
+        this._zoneMeterNodes.push({ zone: z, meter, fill, val });
+      }
+    }
+
     _syncHUD() {
       this.ui.hudLevel.textContent = this.world.level.name;
       this.ui.hudScore.textContent = String(this.score);
@@ -767,11 +816,25 @@
       const collectedInLevel = this.world.cores.filter((c) => c.collected).length;
       this.ui.hudCores.textContent = `${collectedInLevel} / ${this.world.cores.length}`;
 
-      const maxHeat = Math.round(this.world.getMaxOverheatRisk());
-      this.ui.hudHeatFill.style.width = `${maxHeat}%`;
-      this.ui.hudHeatFill.style.backgroundColor =
-        maxHeat > 75 ? '#ff5a6e' : maxHeat > 35 ? '#ffd447' : '#4ce89f';
-      this.ui.hudHeatPct.textContent = `${maxHeat}%`;
+      // Peak kiln temperature & Safe/Warning/Critical state
+      const peakTemp = this.world.getPeakKilnTemp();
+      const peakState = this.world.classifyTempState(peakTemp);
+      this.ui.hudPeakTemp.textContent = `${Math.round(peakTemp)}°C`;
+      this.ui.hudTempState.textContent =
+        peakState === 'critical' ? 'CRITICAL' : peakState === 'warning' ? 'WARNING' : 'SAFE';
+      this.ui.hudTempState.className = `temp-badge state-${peakState}`;
+
+      // Update per-zone temperature meters on HUD
+      const rangeSpan = CONFIG.KILN.MAX_TEMP_C - CONFIG.KILN.MIN_TEMP_C;
+      for (const item of this._zoneMeterNodes) {
+        const z = item.zone;
+        const pct = Math.max(0, Math.min(100, ((z.tempC - CONFIG.KILN.MIN_TEMP_C) / rangeSpan) * 100));
+        item.fill.style.width = `${pct}%`;
+        item.fill.style.backgroundColor =
+          z.tempState === 'critical' ? '#ff5a6e' : z.tempState === 'warning' ? '#ffd447' : '#4ce89f';
+        item.val.textContent = `${Math.round(z.tempC)}°C`;
+        item.meter.className = `zone-meter state-${z.tempState}`;
+      }
 
       if (this._lastRenderedIntegrity !== this.player.integrity) {
         this._lastRenderedIntegrity = this.player.integrity;
@@ -784,7 +847,7 @@
       }
 
       const r = this.player.pyrometerReading;
-      this.ui.pyroTemp.textContent = `${r.tempC}°C`;
+      this.ui.pyroTemp.textContent = `${Math.round(r.tempC)}°C`;
       this.ui.pyroLabel.textContent = r.label;
       this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
 
