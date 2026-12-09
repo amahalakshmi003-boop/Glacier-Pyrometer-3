@@ -216,8 +216,8 @@
           <div class="ice-badge">EXPEDITION PAUSED</div>
           <h2 class="panel-heading">Thermal Link Standby</h2>
           <div class="menu-actions">
-            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
-            <button id="btn-pause-reset" class="btn btn-secondary" type="button">Reset Current Level</button>
+            <button id="btn-resume" class="btn btn-primary" type="button">Continue</button>
+            <button id="btn-pause-reset" class="btn btn-secondary" type="button">Restart Level</button>
             <button id="btn-pause-levels" class="btn btn-secondary" type="button">Select Level</button>
             <button id="btn-pause-title" class="btn btn-ghost" type="button">Title Screen</button>
           </div>
@@ -226,19 +226,23 @@
 
       <!-- Level Clear Overlay -->
       <section id="level-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
-        <div class="frost-panel compact-panel">
-          <div class="ice-badge">OUTPOST BEACON UNLOCKED</div>
+        <div class="frost-panel compact-panel end-panel-victory">
+          <div class="end-emblem emblem-victory">✦</div>
+          <div class="ice-badge badge-victory">SECTOR REGULATED</div>
           <h2 id="level-clear-title" class="panel-heading">Level Cleared</h2>
           <p id="level-clear-stats" class="game-subtitle"></p>
           <div class="menu-actions">
-            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
+            <button id="btn-next-level" class="btn btn-primary" type="button">Continue</button>
+            <button id="btn-clear-restart" class="btn btn-secondary" type="button">Restart Level</button>
+            <button id="btn-clear-levels" class="btn btn-ghost" type="button">Select Level</button>
           </div>
         </div>
       </section>
 
       <!-- Game Over / Victory Overlay -->
       <section id="end-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
-        <div class="frost-panel compact-panel">
+        <div id="end-panel" class="frost-panel compact-panel">
+          <div id="end-emblem" class="end-emblem">✦</div>
           <div id="end-badge" class="ice-badge">EXPEDITION COMPLETE</div>
           <h2 id="end-title" class="panel-heading">Summit Array Stabilized</h2>
           <p id="end-summary" class="game-subtitle"></p>
@@ -257,7 +261,7 @@
             </div>
           </div>
           <div class="menu-actions">
-            <button id="btn-retry-level" class="btn btn-primary hidden" type="button">Retry Current Level</button>
+            <button id="btn-retry-level" class="btn btn-primary hidden" type="button">Restart Level</button>
             <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
             <button id="btn-end-levels" class="btn btn-secondary" type="button">Select Level</button>
             <button id="btn-end-title" class="btn btn-ghost" type="button">Title Screen</button>

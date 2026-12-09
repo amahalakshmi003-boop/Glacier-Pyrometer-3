@@ -932,6 +932,61 @@ body {
 .swatch-mismatch { background: var(--fil-red); }
 .swatch-core { background: #ffffff; box-shadow: 0 0 6px #74f5ff; }
 
+/* Victory & Game Over panel themes */
+.end-panel-victory {
+  border-color: rgba(76, 232, 159, 0.62);
+  box-shadow:
+    0 24px 64px rgba(0, 12, 24, 0.78),
+    0 0 42px rgba(76, 232, 159, 0.22),
+    inset 0 1px 0 rgba(180, 255, 224, 0.25);
+}
+
+.end-panel-gameover {
+  border-color: rgba(255, 90, 110, 0.65);
+  box-shadow:
+    0 24px 64px rgba(18, 4, 10, 0.82),
+    0 0 42px rgba(255, 90, 110, 0.22),
+    inset 0 1px 0 rgba(255, 180, 190, 0.2);
+}
+
+.end-emblem {
+  width: 50px;
+  height: 50px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.emblem-victory {
+  background: radial-gradient(circle, rgba(76, 232, 159, 0.34), rgba(14, 58, 64, 0.8));
+  border: 1.5px solid rgba(110, 255, 196, 0.72);
+  color: #9effd7;
+  box-shadow: 0 0 24px rgba(76, 232, 159, 0.42);
+}
+
+.emblem-gameover {
+  background: radial-gradient(circle, rgba(255, 90, 110, 0.34), rgba(58, 16, 26, 0.82));
+  border: 1.5px solid rgba(255, 120, 136, 0.72);
+  color: #ffb3bc;
+  box-shadow: 0 0 24px rgba(255, 90, 110, 0.42);
+}
+
+.badge-victory {
+  background: rgba(76, 232, 159, 0.16);
+  border-color: rgba(76, 232, 159, 0.55);
+  color: #7effc6;
+}
+
+.badge-gameover {
+  background: rgba(255, 90, 110, 0.16);
+  border-color: rgba(255, 90, 110, 0.55);
+  color: #ff9ea9;
+}
+
 /* End metrics */
 .end-metrics {
   display: grid;

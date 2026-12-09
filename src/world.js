@@ -293,12 +293,18 @@
       return peak;
     }
 
+    areAllCoresSafe() {
+      return this.cores.every((c) => !c.melted);
+    }
+
     areAllCoresCollected() {
-      return this.cores.every((c) => c.collected);
+      return this.cores.every((c) => c.collected && !c.melted);
     }
 
     areAllKilnsRegulated() {
-      return this.kilns.every((k) => k.regulated);
+      return this.kilns.every(
+        (k) => k.regulated && k.zones.every((z) => z.tempC <= CONFIG.KILN.MAX_SAFE_TEMP_C)
+      );
     }
 
     spawnFloatingText(x, y, text, color = '#90f7ff') {

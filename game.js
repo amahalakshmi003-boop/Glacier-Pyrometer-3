@@ -76,7 +76,11 @@
 
         levelClearTitle: document.getElementById('level-clear-title'),
         levelClearStats: document.getElementById('level-clear-stats'),
+        btnClearRestart: document.getElementById('btn-clear-restart'),
+        btnClearLevels: document.getElementById('btn-clear-levels'),
 
+        endPanel: document.getElementById('end-panel'),
+        endEmblem: document.getElementById('end-emblem'),
         endBadge: document.getElementById('end-badge'),
         endTitle: document.getElementById('end-title'),
         endSummary: document.getElementById('end-summary'),
@@ -309,6 +313,18 @@
         this.levelIndex += 1;
         this._loadLevel(this.levelIndex, false);
         this._setState(STATES.PLAYING);
+      });
+
+      this.ui.btnClearRestart.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadLevel(this.levelIndex, true);
+        this._setState(STATES.PLAYING);
+      });
+
+      this.ui.btnClearLevels.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadPreviewWorld();
+        this._openLevelSelect();
       });
 
       this.ui.btnRetryLevel.addEventListener('click', () => {
@@ -1047,7 +1063,11 @@
       this._showToast(reason, 'invalid');
 
       if (this.player.integrity <= 0) {
-        this._showEndScreen(false, 'The glacial abyss claimed your expedition. Retry the level or restart.');
+        this._showEndScreen(
+          false,
+          `Critical hazard (${reason.toLowerCase()}) depleted your suit integrity.`,
+          'Critical Hazard Triggered!'
+        );
         return;
       }
 
@@ -1067,7 +1087,7 @@
         return;
       }
 
-      if (!b.unlocked) {
+      if (!b.unlocked || this.timeRemainingSec <= 0 || !this.world.areAllCoresSafe()) {
         if (this._toastTimer <= 0) {
           const msg = !this.world.areAllKilnsRegulated()
             ? 'REGULATE ALL KILN ZONES FIRST'
@@ -1077,14 +1097,17 @@
         return;
       }
 
-      this.score += 300 + this.levelIndex * 100;
+      const timeBonus = Math.round(this.timeRemainingSec) * 5;
+      this.score += 300 + this.levelIndex * 100 + timeBonus;
       this._markLevelCompleted(this.world.level.id);
       this.sound.playSectorClear();
 
       if (this.levelIndex < LEVELS.length - 1) {
+        const nextLvl = LEVELS[this.levelIndex + 1];
         this.ui.levelClearTitle.textContent = `${this.world.level.name} Cleared`;
         this.ui.levelClearStats.textContent =
-          `All Kiln Zones regulated and Fragile Cores secured. Score: ${this.score}`;
+          `All Kiln Zones regulated and Fragile Cores safe (+${timeBonus} time bonus). Score: ${this.score}`;
+        this.ui.btnNextLevel.textContent = `Continue to Level ${nextLvl.id}`;
         this._setState(STATES.LEVEL_CLEAR);
       } else {
         this._startFinaleAnimation();
@@ -1099,15 +1122,24 @@
     }
 
     _showEndScreen(victory, customReason = null, customTitle = null) {
+      this.ui.endPanel.className = `frost-panel compact-panel ${
+        victory ? 'end-panel-victory' : 'end-panel-gameover'
+      }`;
+      this.ui.endEmblem.textContent = victory ? '★' : '⚠';
+      this.ui.endEmblem.className = `end-emblem ${victory ? 'emblem-victory' : 'emblem-gameover'}`;
       this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'GAME OVER';
-      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : (customTitle || 'Thermal Failure');
+      this.ui.endBadge.className = `ice-badge ${victory ? 'badge-victory' : 'badge-gameover'}`;
+
+      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : (customTitle || 'Critical Hazard Triggered');
       this.ui.endSummary.textContent = victory
-        ? 'You matched every filament color, regulated all Kiln Stations, and protected every Fragile Glowing Core.'
+        ? 'All five Kiln Zones were regulated in sequence and every Fragile Glowing Core remained safe.'
         : customReason || 'Recalibrate the Kiln Zones and try again.';
       this.ui.endScore.textContent = String(this.score);
       this.ui.endCores.textContent = String(this.totalCoresCollected);
       this.ui.endLevels.textContent = `${victory ? LEVELS.length : this.levelIndex} / ${LEVELS.length}`;
+
       this.ui.btnRetryLevel.classList.toggle('hidden', victory);
+      this.ui.btnPlayAgain.classList.toggle('hidden', !victory);
       this._setState(victory ? STATES.VICTORY : STATES.GAMEOVER);
     }
 
