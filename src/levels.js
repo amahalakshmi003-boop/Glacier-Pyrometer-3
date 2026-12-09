@@ -161,66 +161,71 @@
     },
     {
       id: 4,
-      name: 'Level 4: Cryo-Thermal Lock',
-      subtitle: 'Three Kiln Stations guard four bridges. Keep overheating down to save all four cores.',
+      name: 'Level 4: Blizzard Pressure',
+      subtitle: 'Prioritize critical Kiln Zones, time shearing snow cornices, and beat the blizzard countdown.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 125,
-      worldWidth: 2560,
-      windStrength: 32,
-      spawn: { x: 70, y: 460 },
+      timeLimitSec: 90,
+      fogHazard: true,
+      fogMode: 'periodic',
+      worldWidth: 2780,
+      windStrength: 34,
+      spawn: { x: 70, y: 450 },
       platforms: [
-        { id: 'p1', x: 0, y: 510, w: 360, h: 270, icicles: true },
-        { id: 'p2', x: 510, y: 465, w: 350, h: 315, icicles: true },
-        { id: 'p3', x: 1020, y: 410, w: 360, h: 370, icicles: true },
-        { id: 'p4', x: 1540, y: 485, w: 360, h: 295, icicles: false },
-        { id: 'p5', x: 2060, y: 445, w: 500, h: 335, icicles: true }
+        { id: 'p1', x: 0, y: 500, w: 360, h: 280, icicles: true },
+        { id: 'p2', x: 510, y: 475, w: 400, h: 305, icicles: true },
+        { id: 'p3', x: 1060, y: 440, w: 400, h: 340, icicles: true },
+        { id: 'p4', x: 1610, y: 455, w: 260, h: 325, icicles: false },
+        { id: 'p5', x: 2130, y: 455, w: 180, h: 325, icicles: false },
+        { id: 'p6', x: 2460, y: 455, w: 320, h: 325, icicles: true }
       ],
       bridges: [
-        { id: 'b1', x: 360, y: 488, w: 150, pyrometerSide: 'left' },
-        { id: 'b2', x: 860, y: 438, w: 160, pyrometerSide: 'left' },
-        { id: 'b3', x: 1380, y: 450, w: 160, pyrometerSide: 'right' },
-        { id: 'b4', x: 1900, y: 465, w: 160, pyrometerSide: 'left' }
+        { id: 'b1', x: 360, y: 486, w: 150, pyrometerSide: 'left' },
+        { id: 'b2', x: 910, y: 458, w: 150, pyrometerSide: 'left' },
+        { id: 'b3', x: 1460, y: 448, w: 150, pyrometerSide: 'right' },
+        { id: 'b4', x: 2310, y: 455, w: 150, pyrometerSide: 'left' }
+      ],
+      cornices: [
+        { id: 'cor1', x: 1880, y: 455, w: 105, cycleSec: 5.5, onSec: 3.6, phase: 0 },
+        { id: 'cor2', x: 2015, y: 455, w: 105, cycleSec: 5.5, onSec: 3.6, phase: 1.4 }
       ],
       kilns: [
         {
           id: 'k1',
-          x: 230,
-          y: 510,
+          x: 225,
+          y: 500,
           zones: [
-            { id: 'z1', label: 'Z1', targetColor: 'green', connectedColor: 'red', bridgeId: 'b1' }
+            { id: 'z1', label: 'Z1', targetColor: 'red', connectedColor: 'yellow', initialTempC: 36, heatRate: 2.3, bridgeId: 'b1' },
+            { id: 'z2', label: 'Z2', targetColor: 'blue', connectedColor: null, initialTempC: 2, bridgeId: 'b2' }
           ]
         },
         {
           id: 'k2',
-          x: 685,
-          y: 465,
+          x: 695,
+          y: 475,
           zones: [
-            { id: 'z2', label: 'Z2', targetColor: 'blue', connectedColor: 'yellow', bridgeId: 'b2' },
-            { id: 'z3', label: 'Z3', targetColor: 'yellow', connectedColor: 'blue', bridgeId: 'b3' }
+            { id: 'z3', label: 'Z3', targetColor: 'green', connectedColor: 'red', initialTempC: 24, heatRate: 1.4, bridgeId: 'b3' }
           ]
         },
         {
           id: 'k3',
-          x: 1715,
-          y: 485,
+          x: 1245,
+          y: 440,
           zones: [
-            { id: 'z4', label: 'Z4', targetColor: 'red', connectedColor: 'green', bridgeId: 'b4' },
-            { id: 'z5', label: 'Z5', targetColor: 'green', connectedColor: 'red', bridgeId: null }
+            { id: 'z4', label: 'Z4', targetColor: 'yellow', connectedColor: 'blue', initialTempC: 10, heatRate: 1.1, bridgeId: 'b4' }
           ]
         }
       ],
       cores: [
-        { id: 'c1', x: 585, y: 417, kilnId: 'k1' },
-        { id: 'c2', x: 1200, y: 362, kilnId: 'k2' },
-        { id: 'c3', x: 1620, y: 437, kilnId: 'k2' },
-        { id: 'c4', x: 2220, y: 397, kilnId: 'k3' }
+        { id: 'c1', x: 585, y: 427, kilnId: 'k1' },
+        { id: 'c2', x: 1135, y: 392, kilnId: 'k1' },
+        { id: 'c3', x: 1390, y: 392, kilnId: 'k2' },
+        { id: 'c4', x: 2220, y: 407, kilnId: 'k3' }
       ],
       obstacles: [
-        { x: 770, y: 465, w: 30, h: 24, kind: 'spikes' },
-        { x: 2130, y: 445, w: 36, h: 30, kind: 'block' },
-        { x: 2320, y: 445, w: 30, h: 24, kind: 'spikes' }
+        { x: 800, y: 475, w: 32, h: 34, kind: 'movingIce', minX: 755, maxX: 885, speed: 110 },
+        { x: 1730, y: 455, w: 34, h: 34, kind: 'movingIce', minX: 1655, maxX: 1840, speed: 125 }
       ],
-      beacon: { x: 2410, y: 445 }
+      beacon: { x: 2640, y: 455 }
     },
     {
       id: 5,

@@ -797,7 +797,13 @@
         this.player.vy = -340;
         this.player.vx = -this.player.facing * 170;
         this.particles.spawnIceShards(hitHazard.x + hitHazard.w * 0.5, hitHazard.top + 8, 10, '#9be8ff');
-        this._damagePlayer(false, hitHazard.kind === 'snowball' ? 'SNOWBALL IMPACT' : 'FROST SPIKE HIT');
+        const label =
+          hitHazard.kind === 'snowball'
+            ? 'SNOWBALL IMPACT'
+            : hitHazard.kind === 'movingIce'
+            ? 'MOVING ICE IMPACT'
+            : 'FROST SPIKE HIT';
+        this._damagePlayer(false, label);
       }
     }
 
@@ -965,6 +971,14 @@
         secs <= 12 ? 'hud-mono timer-crit' : secs <= 25 ? 'hud-mono timer-warn' : 'hud-mono';
 
       this.ui.fogAlert.classList.toggle('hidden', !this.world.fogEnabled);
+      if (this.world.fogEnabled) {
+        this.ui.fogAlert.textContent =
+          this.world.fogMode === 'periodic' && this.world.fogIntensity > 0.62
+            ? 'BLIZZARD WHITEOUT — TARGETS HIDDEN'
+            : this.world.fogMode === 'periodic'
+            ? 'DRIFTING FOG — PERIODIC SWELLS'
+            : 'DRIFTING FOG — TARGETS FADING';
+      }
       this.ui.windAlert.classList.toggle('hidden', !this.world.windActive);
       this._syncTutorialBanner();
     }

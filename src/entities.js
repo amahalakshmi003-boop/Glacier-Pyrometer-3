@@ -181,6 +181,20 @@
             }
           }
         }
+
+        if (!this.onGround && world.cornices) {
+          for (const cor of world.cornices) {
+            if (cor.state === 'off') continue;
+            if (rightFoot > cor.x && leftFoot < cor.x + cor.w) {
+              if (prevBottom <= cor.y + 15 && this.y + this.h >= cor.y) {
+                this.y = cor.y - this.h;
+                this.vy = 0;
+                this.onGround = true;
+                break;
+              }
+            }
+          }
+        }
       } else {
         for (const p of world.platforms) {
           if (this.x + this.w > p.x + 4 && this.x < p.x + p.w - 4) {
@@ -224,7 +238,7 @@
       const py2 = this.y + this.h - 2;
 
       for (const o of world.obstacles) {
-        if (o.kind !== 'spikes' && o.kind !== 'snowball') continue;
+        if (o.kind !== 'spikes' && o.kind !== 'snowball' && o.kind !== 'movingIce') continue;
         if (px2 > o.x + 4 && px1 < o.x + o.w - 4 && py2 > o.top + 4 && py1 < o.y) {
           return o;
         }

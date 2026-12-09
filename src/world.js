@@ -40,7 +40,9 @@
         ...k,
         zones: k.zones.map((z) => {
           const initTemp =
-            z.connectedColor === z.targetColor
+            typeof z.initialTempC === 'number'
+              ? z.initialTempC
+              : z.connectedColor === z.targetColor
               ? CONFIG.KILN.SAFE_TARGET_C
               : z.connectedColor
               ? -2
@@ -60,6 +62,12 @@
         steamTimer: 0,
         steamPuffs: [],
         nearPlayer: false
+      }));
+
+      this.cornices = (this.level.cornices || []).map((cor) => ({
+        ...cor,
+        timer: cor.phase || 0,
+        state: 'solid' // solid | shearing | off
       }));
 
       this.cores = this.level.cores.map((c, idx) => ({
@@ -93,6 +101,8 @@
       this.windTimer = 0;
       this.windActive = false;
       this.fogEnabled = Boolean(this.level.fogHazard);
+      this.fogMode = this.level.fogMode || 'gradual';
+      this.fogTimer = 0;
       this.fogIntensity = this.fogEnabled ? 0.08 : 0;
       this.fogBanks = [];
 
@@ -449,7 +459,14 @@
       const windPush = this.getCurrentWindForce();
       if (this.fogEnabled) {
         if (isGameplayActive) {
-          this.fogIntensity = Math.min(0.86, this.fogIntensity + dt * 0.017);
+          if (this.fogMode === 'periodic') {
+            this.fogTimer += dt;
+            // Swells smoothly between clear (0.12) and dense whiteout (0.94) every ~9.5s
+            const wave = (Math.sin(this.fogTimer * 0.66 - 0.8) + 1) * 0.5;
+            this.fogIntensity = 0.12 + wave * 0.82;
+          } else {
+            this.fogIntensity = Math.min(0.86, this.fogIntensity + dt * 0.017);
+          }
         }
         for (const bank of this.fogBanks) {
           bank.x -= (bank.speed - windPush * 0.5) * dt;
@@ -474,10 +491,10 @@
         if (b.pulseFlash > 0) b.pulseFlash = Math.max(0, b.pulseFlash - dt * 2.5);
       }
 
-      // Moving snow obstacles patrol
+      // Moving snow & moving ice obstacles patrol
       if (isGameplayActive) {
         for (const o of this.obstacles) {
-          if (o.kind !== 'snowball') continue;
+          if (o.kind !== 'snowball' && o.kind !== 'movingIce') continue;
           o.x += o.dir * o.speed * dt;
           o.spin += o.dir * dt * 4.5;
           if (o.x <= o.minX) {
@@ -486,6 +503,18 @@
           } else if (o.x + o.w >= o.maxX) {
             o.x = o.maxX - o.w;
             o.dir = -1;
+          }
+        }
+
+        // Shearing snow cornices cycling on/off
+        for (const cor of this.cornices) {
+          cor.timer = (cor.timer + dt) % cor.cycleSec;
+          if (cor.timer < cor.onSec - 0.9) {
+            cor.state = 'solid';
+          } else if (cor.timer < cor.onSec) {
+            cor.state = 'shearing';
+          } else {
+            cor.state = 'off';
           }
         }
       }
@@ -504,9 +533,10 @@
               }
             } else if (z.connectedColor !== null) {
               // Incorrect match increases zone temperature past MAX_SAFE_TEMP_C
+              const baseRate = typeof z.heatRate === 'number' ? z.heatRate : CONFIG.KILN.BASE_HEAT_RISE_C;
               const rate = z.playerMismatched
-                ? CONFIG.KILN.ACTIVE_HEAT_RISE_C
-                : CONFIG.KILN.BASE_HEAT_RISE_C;
+                ? Math.max(CONFIG.KILN.ACTIVE_HEAT_RISE_C, baseRate)
+                : baseRate;
               z.tempC = Math.min(CONFIG.KILN.MAX_TEMP_C, z.tempC + rate * dt);
             } else {
               // Unlinked zone gently drifts toward standby temperature
@@ -673,6 +703,11 @@
         if (b.x + b.w < viewLeft || b.x > viewRight) continue;
         this._drawIceBridge(ctx, b, timeSec);
         this._drawPyrometerAssembly(ctx, b, timeSec);
+      }
+
+      for (const cor of this.cornices) {
+        if (cor.x + cor.w < viewLeft || cor.x > viewRight) continue;
+        this._drawSnowCornice(ctx, cor, timeSec);
       }
 
       for (const k of this.kilns) {
@@ -1013,7 +1048,9 @@
       ctx.fill();
       ctx.stroke();
 
-      const targetAlpha = this.fogEnabled ? Math.max(0.24, 1 - this.fogIntensity * 0.78) : 1;
+      const targetAlpha = this.fogEnabled
+        ? Math.max(this.fogMode === 'periodic' ? 0.08 : 0.24, 1 - this.fogIntensity * 0.94)
+        : 1;
       ctx.save();
       ctx.globalAlpha = targetAlpha;
       ctx.fillStyle = targetMeta.color;
@@ -1128,8 +1165,10 @@
         ctx.lineTo(zx, zy + 16);
         ctx.stroke();
 
-      // Outer Target Color Ring (gradually obscured by drifting fog hazard)
-        const targetAlpha = this.fogEnabled ? Math.max(0.24, 1 - this.fogIntensity * 0.78) : 1;
+      // Outer Target Color Ring (obscured by drifting fog; periodically hidden in blizzard swells)
+        const targetAlpha = this.fogEnabled
+          ? Math.max(this.fogMode === 'periodic' ? 0.08 : 0.24, 1 - this.fogIntensity * 0.94)
+          : 1;
         ctx.fillStyle = '#081b2e';
         ctx.strokeStyle = targetMeta.color;
         ctx.lineWidth = 4;
@@ -1322,7 +1361,85 @@
       ctx.restore();
     }
 
+    _drawSnowCornice(ctx, cor, timeSec) {
+      if (cor.state === 'off') {
+        // Faint dashed outline showing where cornice will reform
+        ctx.save();
+        ctx.strokeStyle = 'rgba(130, 212, 248, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(cor.x, cor.y, cor.w, 16);
+        ctx.restore();
+        return;
+      }
+
+      const jitterY = cor.state === 'shearing' ? Math.sin(timeSec * 55) * 2.5 : 0;
+      ctx.save();
+      ctx.translate(0, jitterY);
+
+      const grad = ctx.createLinearGradient(0, cor.y, 0, cor.y + 22);
+      grad.addColorStop(0, cor.state === 'shearing' ? '#ffe5c4' : '#eefaff');
+      grad.addColorStop(0.55, cor.state === 'shearing' ? '#f5b851' : '#8fdbf7');
+      grad.addColorStop(1, '#2a6f9c');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(cor.x, cor.y, cor.w, 18, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cor.x + 3, cor.y, cor.w - 6, 3);
+
+      // Hanging snow cornice underside teeth
+      ctx.fillStyle = 'rgba(198, 242, 255, 0.75)';
+      for (let sx = cor.x + 12; sx < cor.x + cor.w - 14; sx += 22) {
+        ctx.beginPath();
+        ctx.moveTo(sx - 5, cor.y + 18);
+        ctx.lineTo(sx + 5, cor.y + 18);
+        ctx.lineTo(sx, cor.y + 27);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (cor.state === 'shearing') {
+        ctx.fillStyle = '#ffd447';
+        ctx.font = 'bold 9px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SHEARING!', cor.x + cor.w * 0.5, cor.y - 6);
+      }
+      ctx.restore();
+    }
+
     _drawObstacle(ctx, o, timeSec) {
+      if (o.kind === 'movingIce') {
+        const cx = o.x + o.w * 0.5;
+        const cy = o.top + o.h * 0.5;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.shadowColor = '#56e8ff';
+        ctx.shadowBlur = 12;
+
+        // Jagged gliding cryo-ice cluster
+        const grad = ctx.createLinearGradient(0, -o.h * 0.5, 0, o.h * 0.5);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#68ecff');
+        grad.addColorStop(1, '#1a5e8f');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -o.h * 0.55);
+        ctx.lineTo(o.w * 0.5, -2);
+        ctx.lineTo(o.w * 0.32, o.h * 0.48);
+        ctx.lineTo(-o.w * 0.32, o.h * 0.48);
+        ctx.lineTo(-o.w * 0.5, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
       if (o.kind === 'snowball') {
         const cx = o.x + o.w * 0.5;
         const cy = o.top + o.h * 0.5;
