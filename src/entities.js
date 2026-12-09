@@ -1,6 +1,6 @@
 /**
- * Player explorer, handheld Thermal Pyrometer beam, Cryo/Warm pulse actions,
- * and ice/snow particle effects for Crevasse Bridge Pyrometer.
+ * Player explorer, filament-colored Thermal Pyrometer beam,
+ * collision detection (platforms, bridges, obstacles), and particle effects.
  */
 (function (global) {
   'use strict';
@@ -22,6 +22,7 @@
       this.integrity = CONFIG.PLAYER.MAX_INTEGRITY;
       this.cryoCharges = cryoCharges;
       this.warmCharges = warmCharges;
+      this.activeFilament = 'cryo'; // 'cryo' | 'warm' | 'probe'
       this.invulnTimer = 0;
       this.walkCycle = 0;
       this.aimAngle = 0.25;
@@ -84,7 +85,7 @@
 
       this.vy = Math.min(CONFIG.MAX_FALL_SPEED, this.vy + CONFIG.GRAVITY * dt);
 
-      // Horizontal move
+      // --- Horizontal Move & Solid Collisions (Platforms + Solid Ice Block Obstacles) ---
       this.x += this.vx * dt;
       if (this.x < 8) {
         this.x = 8;
@@ -95,10 +96,9 @@
         this.vx = 0;
       }
 
-      // Platform side walls
       for (const p of world.platforms) {
         if (
-          this.y + this.h > p.y + 12 &&
+          this.y + this.h > p.y + 10 &&
           this.y < p.y + p.h &&
           this.x + this.w > p.x &&
           this.x < p.x + p.w
@@ -113,8 +113,27 @@
         }
       }
 
-      // Vertical move & landings
+      for (const o of world.obstacles) {
+        if (o.kind !== 'block') continue;
+        if (
+          this.y + this.h > o.top + 6 &&
+          this.y < o.y &&
+          this.x + this.w > o.x &&
+          this.x < o.x + o.w
+        ) {
+          if (this.vx > 0) {
+            this.x = o.x - this.w;
+            this.vx = 0;
+          } else if (this.vx < 0) {
+            this.x = o.x + o.w;
+            this.vx = 0;
+          }
+        }
+      }
+
+      // --- Vertical Move & Landing Collisions (Platforms, Ice Blocks, Ice Bridges) ---
       const prevBottom = this.y + this.h;
+      const prevTop = this.y;
       this.y += this.vy * dt;
       this.onGround = false;
       this.standingBridge = null;
@@ -123,19 +142,36 @@
         const leftFoot = this.x + 5;
         const rightFoot = this.x + this.w - 5;
 
-        for (const p of world.platforms) {
-          if (rightFoot > p.x && leftFoot < p.x + p.w) {
-            if (prevBottom <= p.y + 15 && this.y + this.h >= p.y) {
-              this.y = p.y - this.h;
+        // Solid Ice Block Obstacles (higher priority if standing on top)
+        for (const o of world.obstacles) {
+          if (o.kind !== 'block') continue;
+          if (rightFoot > o.x && leftFoot < o.x + o.w) {
+            if (prevBottom <= o.top + 12 && this.y + this.h >= o.top) {
+              this.y = o.top - this.h;
               this.vy = 0;
               this.onGround = true;
-              this.lastSafeX = Math.max(p.x + 16, Math.min(this.x, p.x + p.w - this.w - 16));
-              this.lastSafeY = p.y - this.h;
               break;
             }
           }
         }
 
+        // Snow-Covered Platforms
+        if (!this.onGround) {
+          for (const p of world.platforms) {
+            if (rightFoot > p.x && leftFoot < p.x + p.w) {
+              if (prevBottom <= p.y + 15 && this.y + this.h >= p.y) {
+                this.y = p.y - this.h;
+                this.vy = 0;
+                this.onGround = true;
+                this.lastSafeX = Math.max(p.x + 16, Math.min(this.x, p.x + p.w - this.w - 16));
+                this.lastSafeY = p.y - this.h;
+                break;
+              }
+            }
+          }
+        }
+
+        // Ice Bridges
         if (!this.onGround) {
           for (const b of world.bridges) {
             if (b.state === 'collapsed') continue;
@@ -150,9 +186,20 @@
             }
           }
         }
+      } else {
+        // Upward ceiling check against platform overhangs
+        for (const p of world.platforms) {
+          if (this.x + this.w > p.x + 4 && this.x < p.x + p.w - 4) {
+            if (prevTop >= p.y + p.h && this.y < p.y + p.h) {
+              this.y = p.y + p.h;
+              this.vy = 0;
+              break;
+            }
+          }
+        }
       }
 
-      // Unstable (melting or brittle) bridge fractures rapidly underfoot
+      // Unstable (melting or brittle) bridge fractures underfoot
       if (this.standingBridge && this.standingBridge.state !== 'solid') {
         const b = this.standingBridge;
         b.crackProgress += dt / CONFIG.BRIDGE.CRACK_TIME_UNSTABLE;
@@ -165,6 +212,7 @@
           this.standingBridge = null;
           sound.playIceCrack();
           particles.spawnIceShards(b.x + b.w * 0.5, b.y + 8, 16);
+          world.spawnFloatingText(b.x + b.w * 0.5, b.y - 18, 'BRIDGE COLLAPSED! [R] RESET', '#ff8080');
         }
       }
 
@@ -172,6 +220,27 @@
       else this.walkCycle = 0;
 
       this._updatePyrometer(input, world);
+    }
+
+    checkSpikeCollision(world) {
+      if (this.invulnTimer > 0) return null;
+      // Forgiving inner player hitbox vs frost spikes
+      const px1 = this.x + 6;
+      const py1 = this.y + 8;
+      const px2 = this.x + this.w - 6;
+      const py2 = this.y + this.h - 2;
+
+      for (const o of world.obstacles) {
+        if (o.kind !== 'spikes') continue;
+        const ox1 = o.x + 4;
+        const oy1 = o.top + 5;
+        const ox2 = o.x + o.w - 4;
+        const oy2 = o.y;
+        if (px2 > ox1 && px1 < ox2 && py2 > oy1 && py1 < oy2) {
+          return o;
+        }
+      }
+      return null;
     }
 
     _updatePyrometer(input, world) {
@@ -261,17 +330,12 @@
       }
     }
 
-    applyThermalPulse(mode, world, sound, particles) {
-      // mode: 'cryo' (-12°C) | 'warm' (+12°C)
-      if (mode === 'cryo' && this.cryoCharges <= 0) return false;
-      if (mode === 'warm' && this.warmCharges <= 0) return false;
-
-      let target = this.pyrometerReading.targetBridge;
-      if (!target || target.state === 'collapsed') {
+    applyThermalPulse(mode, world, sound, particles, explicitTarget = null) {
+      let target = explicitTarget || this.pyrometerReading.targetBridge;
+      if (!target) {
         const px = this.x + this.w * 0.5;
-        let closestDist = 280;
+        let closestDist = 290;
         for (const b of world.bridges) {
-          if (b.state === 'collapsed') continue;
           const dist = Math.abs(b.x + b.w * 0.5 - px);
           if (dist < closestDist) {
             closestDist = dist;
@@ -280,7 +344,58 @@
         }
       }
 
-      if (!target || target.state === 'collapsed') return false;
+      if (!target) {
+        sound.playInvalid();
+        return { ok: false, message: 'AIM AT AN ICE BRIDGE OR ASSEMBLY' };
+      }
+
+      if (target.state === 'collapsed') {
+        sound.playInvalid();
+        world.spawnFloatingText(target.x + target.w * 0.5, target.y - 20, 'COLLAPSED — PRESS [R]', '#ff8080');
+        return { ok: false, message: 'BRIDGE COLLAPSED — PRESS [R] TO RESET' };
+      }
+
+      // Inspect / Frost White filament: zero cost diagnostic scan
+      if (mode === 'probe') {
+        const msg =
+          target.state === 'solid'
+            ? `SAFE (${Math.round(target.tempC)}°C)`
+            : target.state === 'melting'
+            ? `TOO WARM (${Math.round(target.tempC)}°C) — USE CYAN`
+            : `TOO COLD (${Math.round(target.tempC)}°C) — USE AMBER`;
+        const col = target.state === 'solid' ? '#68ecff' : target.state === 'melting' ? '#ffad4c' : '#c5d8ff';
+        const originX = this.x + this.w * 0.5 + this.facing * 12;
+        const originY = this.y + 18;
+        particles.spawnBeam(originX, originY, target.x + target.w * 0.5, target.y + 8, '#e8f9ff');
+        world.spawnFloatingText(target.x + target.w * 0.5, target.y - 22, msg, col);
+        sound.playSelect();
+        return { ok: true, isProbe: true, message: msg };
+      }
+
+      // Prevent invalid/wasteful thermal shifts
+      if (mode === 'cryo') {
+        if (this.cryoCharges <= 0) {
+          sound.playInvalid();
+          world.spawnFloatingText(this.x + this.w * 0.5, this.y - 16, 'NO CRYO CHARGES', '#ff8080');
+          return { ok: false, message: 'NO CRYO CHARGES LEFT' };
+        }
+        if (target.tempC < CONFIG.THERMAL.SOLID_MIN) {
+          sound.playInvalid();
+          world.spawnFloatingText(target.x + target.w * 0.5, target.y - 22, 'ALREADY BRITTLE — USE AMBER', '#c5d8ff');
+          return { ok: false, message: 'ALREADY BELOW -18°C — USE WARM FILAMENT' };
+        }
+      } else if (mode === 'warm') {
+        if (this.warmCharges <= 0) {
+          sound.playInvalid();
+          world.spawnFloatingText(this.x + this.w * 0.5, this.y - 16, 'RECHARGE AT KILN', '#ffad4c');
+          return { ok: false, message: 'NO WARM CHARGES — RECHARGE AT A KILN' };
+        }
+        if (target.tempC > CONFIG.THERMAL.SOLID_MAX) {
+          sound.playInvalid();
+          world.spawnFloatingText(target.x + target.w * 0.5, target.y - 22, 'ALREADY MELTING — USE CYAN', '#ffad4c');
+          return { ok: false, message: 'ALREADY ABOVE -6°C — USE CRYO FILAMENT' };
+        }
+      }
 
       const delta = mode === 'cryo' ? -CONFIG.THERMAL.STEP_DELTA : CONFIG.THERMAL.STEP_DELTA;
       world.shiftBridgeTemp(target, delta);
@@ -291,10 +406,14 @@
       const originX = this.x + this.w * 0.5 + this.facing * 12;
       const originY = this.y + 18;
       const color = mode === 'cryo' ? '#7ff7ff' : '#ffb85c';
+      const deltaLabel = `${delta > 0 ? '+' : ''}${delta}°C → ${Math.round(target.tempC)}°C`;
+
       particles.spawnBeam(originX, originY, target.x + target.w * 0.5, target.y + 8, color);
       particles.spawnIceShards(target.x + target.w * 0.5, target.y + 8, 12, color);
+      world.spawnFloatingText(target.x + target.w * 0.5, target.y - 24, deltaLabel, color);
       sound.playCryoPulse();
-      return true;
+
+      return { ok: true, isProbe: false, message: `BRIDGE TEMPERED (${Math.round(target.tempC)}°C)` };
     }
 
     render(ctx) {
@@ -306,6 +425,7 @@
       const cx = this.x + this.w * 0.5;
       const cy = this.y + this.h * 0.5;
       const legSwing = Math.sin(this.walkCycle) * 7;
+      const filament = CONFIG.PYROMETER.FILAMENTS[this.activeFilament] || CONFIG.PYROMETER.FILAMENTS.cryo;
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -313,7 +433,7 @@
 
       // Thermal pack
       ctx.fillStyle = '#0e3352';
-      ctx.strokeStyle = '#62d7ff';
+      ctx.strokeStyle = filament.color;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(-15, -11, 9, 23, 3);
@@ -351,11 +471,14 @@
       ctx.roundRect(1, -20, 9, 7, 3);
       ctx.fill();
 
-      // Handheld Pyrometer emitter
+      // Handheld Pyrometer emitter glowing with selected filament color
       ctx.fillStyle = '#95d9f5';
       ctx.fillRect(6, -5, 12, 6);
-      ctx.fillStyle = '#56e8ff';
+      ctx.fillStyle = filament.color;
+      ctx.shadowColor = filament.color;
+      ctx.shadowBlur = 8;
       ctx.fillRect(16, -4, 4, 4);
+      ctx.shadowBlur = 0;
 
       ctx.restore();
     }
@@ -364,19 +487,10 @@
       const originX = this.x + this.w * 0.5 + this.facing * 12;
       const originY = this.y + 18;
       const r = this.pyrometerReading;
+      const filament = CONFIG.PYROMETER.FILAMENTS[this.activeFilament] || CONFIG.PYROMETER.FILAMENTS.cryo;
 
-      let beamColor = 'rgba(86, 232, 255, 0.52)';
-      let dotColor = '#6ef3ff';
-      if (r.status === 'warning') {
-        beamColor = 'rgba(245, 169, 76, 0.72)';
-        dotColor = '#f5a94c';
-      } else if (r.status === 'brittle') {
-        beamColor = 'rgba(185, 201, 255, 0.72)';
-        dotColor = '#c5d8ff';
-      } else if (r.status === 'void') {
-        beamColor = 'rgba(86, 232, 255, 0.25)';
-        dotColor = '#56e8ff';
-      }
+      const beamColor = filament.beamRgba;
+      const dotColor = filament.color;
 
       ctx.save();
       ctx.strokeStyle = beamColor;

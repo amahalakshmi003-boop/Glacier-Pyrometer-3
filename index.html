@@ -35,14 +35,23 @@
             <span id="pyro-temp" class="pyro-temp">-14°C</span>
             <span id="pyro-label" class="pyro-label">SOLID GLACIER ICE</span>
           </div>
-          <div class="tool-switcher" role="group" aria-label="Pyrometer Pulse Mode">
-            <button id="btn-mode-cryo" class="tool-btn active" type="button" title="Cryo-Cool -12°C (C / Left Click)">
-              ❄ CRYO <span id="hud-cryo-count" class="hud-mono">3</span>
+          <div class="filament-bar" role="group" aria-label="Interactive Filament Color Selectors">
+            <button id="btn-mode-cryo" class="filament-btn filament-cryo active" type="button" title="Ice Cyan Filament: Cool -12°C (Key 1 / C)">
+              <span class="filament-swatch swatch-cryo"></span>
+              <span class="filament-name">1 · CYAN (-12°)</span>
+              <span id="hud-cryo-count" class="filament-count">3</span>
             </button>
-            <button id="btn-mode-warm" class="tool-btn" type="button" title="Kiln-Warm +12°C (V / Right Click)">
-              🔥 WARM <span id="hud-warm-count" class="hud-mono">1</span>
+            <button id="btn-mode-warm" class="filament-btn filament-warm" type="button" title="Ember Gold Filament: Warm +12°C (Key 2 / V)">
+              <span class="filament-swatch swatch-warm"></span>
+              <span class="filament-name">2 · AMBER (+12°)</span>
+              <span id="hud-warm-count" class="filament-count">1</span>
+            </button>
+            <button id="btn-mode-probe" class="filament-btn filament-probe" type="button" title="Frost White Filament: Inspect Bridge (Key 3)">
+              <span class="filament-swatch swatch-probe"></span>
+              <span class="filament-name">3 · PROBE</span>
             </button>
           </div>
+          <div id="action-toast" class="action-toast hidden" aria-live="polite"></div>
           <div id="wind-alert" class="wind-alert hidden">ALPINE GALE — BRACE</div>
         </div>
 
@@ -122,8 +131,8 @@
               <p>Stand beside a <strong>Kiln Station</strong> and press <strong>E</strong> to toggle its wired thermal conduits across linked bridges and recharge your Warm pulses.</p>
             </article>
             <article class="info-card">
-              <h3>3. Handheld Pyrometer Pulses</h3>
-              <p>Aim with your <strong>Mouse</strong> and press <strong>Left Click</strong> (or <strong>C / V</strong>) to fire Cryo-Cool (<strong>-12°C</strong>) or Kiln-Warm (<strong>+12°C</strong>) pulses. Switch modes in the top HUD or press <strong>Q</strong>.</p>
+              <h3>3. Filament Selectors &amp; Mouse Clicks</h3>
+              <p>Choose a <strong>Filament Color</strong> at the top (<strong>1 Cyan</strong> Cool -12°C, <strong>2 Amber</strong> Warm +12°C, <strong>3 White</strong> Free Inspect) and <strong>Left Click</strong> any Ice Bridge or Pyrometer Assembly to operate it.</p>
             </article>
             <article class="info-card">
               <h3>4. Fragile Cores &amp; Thermal Zones</h3>

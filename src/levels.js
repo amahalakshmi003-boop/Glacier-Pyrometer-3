@@ -41,6 +41,10 @@
       pickups: [
         { x: 640, y: 426, type: 'cryo' }
       ],
+      obstacles: [
+        { x: 165, y: 500, w: 36, h: 24, kind: 'block' },
+        { x: 1330, y: 440, w: 30, h: 24, kind: 'spikes' }
+      ],
       beacon: { x: 1460, y: 440 }
     },
     {
@@ -82,6 +86,10 @@
       ],
       pickups: [
         { x: 1160, y: 392, type: 'cryo' }
+      ],
+      obstacles: [
+        { x: 615, y: 475, w: 36, h: 30, kind: 'block' },
+        { x: 815, y: 475, w: 30, h: 24, kind: 'spikes' }
       ],
       beacon: { x: 1835, y: 460 }
     },
@@ -133,6 +141,11 @@
       ],
       pickups: [
         { x: 600, y: 386, type: 'cryo' }
+      ],
+      obstacles: [
+        { x: 780, y: 430, w: 30, h: 24, kind: 'spikes' },
+        { x: 1690, y: 440, w: 40, h: 34, kind: 'block' },
+        { x: 1935, y: 440, w: 30, h: 24, kind: 'spikes' }
       ],
       beacon: { x: 2060, y: 440 }
     },
@@ -188,6 +201,11 @@
       pickups: [
         { x: 1110, y: 366, type: 'cryo' },
         { x: 1810, y: 440, type: 'cryo' }
+      ],
+      obstacles: [
+        { x: 770, y: 465, w: 30, h: 24, kind: 'spikes' },
+        { x: 2130, y: 445, w: 36, h: 30, kind: 'block' },
+        { x: 2320, y: 445, w: 30, h: 24, kind: 'spikes' }
       ],
       beacon: { x: 2410, y: 445 }
     },
@@ -255,6 +273,11 @@
       pickups: [
         { x: 610, y: 410, type: 'cryo' },
         { x: 1620, y: 425, type: 'cryo' }
+      ],
+      obstacles: [
+        { x: 775, y: 455, w: 30, h: 24, kind: 'spikes' },
+        { x: 1795, y: 470, w: 36, h: 32, kind: 'block' },
+        { x: 2695, y: 395, w: 30, h: 24, kind: 'spikes' }
       ],
       beacon: { x: 2765, y: 395 }
     }

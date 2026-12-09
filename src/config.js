@@ -33,7 +33,33 @@
     },
 
     PYROMETER: {
-      RANGE: 420
+      RANGE: 420,
+      FILAMENTS: {
+        cryo: {
+          id: 'cryo',
+          name: 'Ice Cyan',
+          action: 'COOL -12°C',
+          color: '#56e8ff',
+          beamRgba: 'rgba(86, 232, 255, 0.72)',
+          deltaC: -12
+        },
+        warm: {
+          id: 'warm',
+          name: 'Ember Gold',
+          action: 'WARM +12°C',
+          color: '#ffad4c',
+          beamRgba: 'rgba(255, 173, 76, 0.78)',
+          deltaC: 12
+        },
+        probe: {
+          id: 'probe',
+          name: 'Frost White',
+          action: 'INSPECT 0°C',
+          color: '#e8f9ff',
+          beamRgba: 'rgba(232, 249, 255, 0.68)',
+          deltaC: 0
+        }
+      }
     },
 
     BRIDGE: {

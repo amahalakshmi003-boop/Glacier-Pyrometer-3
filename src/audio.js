@@ -63,6 +63,17 @@
       this.playTone({ freq: 620, endFreq: 880, type: 'triangle', duration: 0.08, gain: 0.09 });
     }
 
+    playSelect() {
+      this.unlock();
+      this.playTone({ freq: 740, endFreq: 1080, type: 'sine', duration: 0.07, gain: 0.08 });
+    }
+
+    playInvalid() {
+      this.unlock();
+      this.playTone({ freq: 210, endFreq: 150, type: 'sawtooth', duration: 0.08, gain: 0.08 });
+      this.playTone({ freq: 170, endFreq: 130, type: 'sawtooth', duration: 0.09, gain: 0.07, delay: 0.08 });
+    }
+
     playJump() {
       this.unlock();
       this.playTone({ freq: 240, endFreq: 480, type: 'sine', duration: 0.14, gain: 0.1 });

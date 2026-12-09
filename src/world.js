@@ -55,6 +55,10 @@
         collected: false,
         phase: idx * 1.7
       }));
+      this.obstacles = (this.level.obstacles || []).map((o) => ({
+        ...o,
+        top: o.y - o.h
+      }));
       this.beacon = {
         ...this.level.beacon,
         unlocked: false,
@@ -66,6 +70,7 @@
       this.peaks = [];
       this.crevasses = [];
       this.meltDrops = [];
+      this.floatingTexts = [];
       this.windTimer = 0;
       this.windActive = false;
 
@@ -106,6 +111,57 @@
 
     areAllCoresCollected() {
       return this.cores.every((c) => c.collected);
+    }
+
+    spawnFloatingText(x, y, text, color = '#90f7ff') {
+      this.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.05,
+        maxLife: 1.05
+      });
+    }
+
+    getInteractiveAt(worldX, worldY) {
+      // Check Kiln Stations first
+      for (const k of this.kilns) {
+        if (worldX >= k.x - 36 && worldX <= k.x + 36 && worldY >= k.y - 84 && worldY <= k.y + 8) {
+          return { type: 'kiln', ref: k };
+        }
+      }
+
+      // Check Bridges and their Crevasse-Bridge Pyrometer Assemblies
+      for (const b of this.bridges) {
+        const mountX = b.pyrometerSide === 'right' ? b.x + b.w + 18 : b.x - 18;
+        const hitBridge =
+          worldX >= b.x - 12 &&
+          worldX <= b.x + b.w + 12 &&
+          worldY >= b.y - 26 &&
+          worldY <= b.y + 38;
+        const hitAssembly =
+          worldX >= mountX - 38 &&
+          worldX <= mountX + 38 &&
+          worldY >= b.y - 94 &&
+          worldY <= b.y + 8;
+
+        if (hitBridge || hitAssembly) {
+          return { type: 'bridge', ref: b };
+        }
+      }
+
+      // Check Outpost Beacon
+      if (
+        worldX >= this.beacon.x - 34 &&
+        worldX <= this.beacon.x + 34 &&
+        worldY >= this.beacon.y - 135 &&
+        worldY <= this.beacon.y
+      ) {
+        return { type: 'beacon', ref: this.beacon };
+      }
+
+      return null;
     }
 
     _buildCrevasses() {
@@ -251,6 +307,13 @@
 
       this.beacon.unlocked = this.areAllCoresCollected();
       this.beacon.pulse += dt * 3.2;
+
+      for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = this.floatingTexts[i];
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
     }
 
     renderBackdrop(ctx, cameraX, timeSec) {
@@ -352,6 +415,12 @@
         this._drawSnowPlatform(ctx, p);
       }
 
+      // 4b. Glacial Obstacles (Ice Blocks & Frost Spikes)
+      for (const o of this.obstacles) {
+        if (o.x + o.w < viewLeft || o.x > viewRight) continue;
+        this._drawObstacle(ctx, o, timeSec);
+      }
+
       // 5. Ice Bridges & Crevasse-Bridge Pyrometer Assemblies
       for (const b of this.bridges) {
         if (b.x + b.w < viewLeft || b.x > viewRight) continue;
@@ -388,6 +457,20 @@
       // Outpost Extraction Beacon
       if (this.beacon.x > viewLeft && this.beacon.x < viewRight) {
         this._drawOutpostBeacon(ctx, this.beacon);
+      }
+
+      // World-space floating thermal feedback popups
+      for (const ft of this.floatingTexts) {
+        const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.4);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = 'bold 13px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#041221';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
       }
     }
 
@@ -922,6 +1005,52 @@
       ctx.font = 'bold 11px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(unlocked ? 'BEACON ACTIVE' : 'CORES LOCKED', 0, -136);
+      ctx.restore();
+    }
+
+    _drawObstacle(ctx, o, timeSec) {
+      if (o.kind === 'block') {
+        // Solid glacial ice step/boulder with snow cap
+        const grad = ctx.createLinearGradient(0, o.top, 0, o.y);
+        grad.addColorStop(0, '#8fe2ff');
+        grad.addColorStop(1, '#1e5f8f');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(o.x, o.top, o.w, o.h, 5);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(225, 248, 255, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Snow top crust
+        ctx.fillStyle = '#e6f8ff';
+        ctx.beginPath();
+        ctx.roundRect(o.x - 1, o.top, o.w + 2, 7, 4);
+        ctx.fill();
+        return;
+      }
+
+      // Jagged Frost Spikes hazard
+      const spikes = 3;
+      const stepW = o.w / spikes;
+      ctx.save();
+      ctx.shadowColor = 'rgba(130, 232, 255, 0.5)';
+      ctx.shadowBlur = 8 + Math.sin(timeSec * 4) * 3;
+      for (let i = 0; i < spikes; i++) {
+        const sx = o.x + i * stepW;
+        const grad = ctx.createLinearGradient(sx, o.top, sx, o.y);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#7de7ff');
+        grad.addColorStop(1, '#1a5d8a');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(sx + 1, o.y);
+        ctx.lineTo(sx + stepW * 0.5, o.top);
+        ctx.lineTo(sx + stepW - 1, o.y);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
   }

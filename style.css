@@ -225,33 +225,129 @@ body {
   color: #7cc4ff;
 }
 
-.tool-switcher {
+.filament-bar {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   pointer-events: auto;
 }
 
-.tool-btn {
+.filament-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid rgba(116, 226, 255, 0.28);
-  background: rgba(6, 22, 39, 0.78);
+  background: rgba(6, 22, 39, 0.82);
   color: var(--ice-muted);
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.16s ease, color 0.14s ease;
 }
 
-.tool-btn.active {
-  border-color: var(--ice-cyan);
-  background: rgba(22, 74, 114, 0.9);
+.filament-btn:hover {
+  transform: translateY(-1px);
   color: #ffffff;
-  box-shadow: 0 0 12px rgba(86, 232, 255, 0.28);
+}
+
+.filament-btn.selected-pop {
+  animation: filamentPop 0.24s ease;
+}
+
+@keyframes filamentPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.filament-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.swatch-cryo {
+  background: #56e8ff;
+  box-shadow: 0 0 8px #56e8ff;
+}
+
+.swatch-warm {
+  background: #ffad4c;
+  box-shadow: 0 0 8px #ffad4c;
+}
+
+.swatch-probe {
+  background: #e8f9ff;
+  box-shadow: 0 0 8px #e8f9ff;
+}
+
+.filament-count {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(12, 42, 70, 0.9);
+  color: #ffffff;
+}
+
+.filament-cryo.active {
+  border-color: #56e8ff;
+  background: rgba(16, 66, 99, 0.92);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(86, 232, 255, 0.42);
+}
+
+.filament-warm.active {
+  border-color: #ffad4c;
+  background: rgba(74, 48, 22, 0.9);
+  color: #fff3e0;
+  box-shadow: 0 0 14px rgba(255, 173, 76, 0.4);
+}
+
+.filament-probe.active {
+  border-color: #e8f9ff;
+  background: rgba(29, 64, 94, 0.92);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(232, 249, 255, 0.38);
+}
+
+.filament-btn.depleted .filament-count {
+  background: rgba(120, 32, 40, 0.85);
+  color: #ffb8b8;
+}
+
+.action-toast {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(6, 24, 42, 0.92);
+  border: 1px solid rgba(110, 231, 255, 0.55);
+  color: #dff9ff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.action-toast.toast-invalid {
+  border-color: rgba(255, 112, 112, 0.8);
+  background: rgba(58, 16, 24, 0.92);
+  color: #ffd0d0;
+  animation: toastShake 0.25s ease;
+}
+
+.action-toast.toast-warm {
+  border-color: rgba(255, 173, 76, 0.85);
+  color: #ffe3bc;
+}
+
+@keyframes toastShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 
 .wind-alert {
@@ -419,7 +515,7 @@ body {
 
 .btn:focus-visible,
 .icon-btn:focus-visible,
-.tool-btn:focus-visible {
+.filament-btn:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
