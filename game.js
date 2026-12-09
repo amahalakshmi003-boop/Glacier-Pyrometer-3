@@ -47,6 +47,7 @@
         actionToast: document.getElementById('action-toast'),
         fogAlert: document.getElementById('fog-alert'),
         windAlert: document.getElementById('wind-alert'),
+        meltVignette: document.getElementById('melt-vignette'),
         hudTimer: document.getElementById('hud-timer'),
         hudScore: document.getElementById('hud-score'),
         tutorialBanner: document.getElementById('tutorial-banner'),
@@ -61,6 +62,7 @@
 
         btnResetLevel: document.getElementById('btn-reset-level'),
         btnMute: document.getElementById('btn-mute'),
+        btnTitleMute: document.getElementById('btn-title-mute'),
         btnPause: document.getElementById('btn-pause'),
 
         titleScreen: document.getElementById('title-screen'),
@@ -267,10 +269,8 @@
         }
       });
 
-      this.ui.btnMute.addEventListener('click', () => {
-        const muted = this.sound.toggleMute();
-        this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
-      });
+      this.ui.btnMute.addEventListener('click', () => this._toggleMute());
+      this.ui.btnTitleMute.addEventListener('click', () => this._toggleMute());
 
       this.ui.btnPause.addEventListener('click', () => {
         if (this.state === STATES.PLAYING) {
@@ -371,6 +371,10 @@
             this._loadLevel(this.levelIndex, false);
             this._showToast('LEVEL RESET', 'info');
           }
+        }
+
+        if (e.code === 'KeyM') {
+          this._toggleMute();
         }
 
         if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -536,12 +540,12 @@
 
       if (res.matched) {
         this.score += 75;
-        this.sound.playSectorClear();
+        this.sound.playMatchSuccess();
         this.particles.spawnIceShards(kiln.x, kiln.y - 96, 12, '#4ce89f');
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, `✓ ${zone.label} REGULATED`, '#4ce89f');
         this._showToast(res.message, 'matched');
       } else {
-        this.sound.playInvalid();
+        this.sound.playMatchMismatch();
         this.particles.spawnIceShards(kiln.x, kiln.y - 96, 10, '#ff5a6e');
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, `✕ MISMATCH · HEAT +`, '#ff5a6e');
         this._recordMistake(res.message);
@@ -584,12 +588,12 @@
 
       if (res.regulated) {
         this.score += 90;
-        this.sound.playSectorClear();
+        this.sound.playMatchSuccess();
         this.particles.spawnIceShards(kiln.x, kiln.y - 96, 14, '#4ce89f');
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ KILN REGULATED!', '#4ce89f');
         this._showToast(res.message, 'matched');
       } else if (kiln.zones.length === 1 && kiln.mismatchCount > 0) {
-        this.sound.playInvalid();
+        this.sound.playMatchMismatch();
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ MISMATCH · HEAT +', '#ff5a6e');
         this._recordMistake(res.message);
       } else {
@@ -807,6 +811,12 @@
       this._syncHUD();
     }
 
+    _toggleMute() {
+      const muted = this.sound.toggleMute();
+      this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
+      this.ui.btnTitleMute.textContent = muted ? '🔇 Audio: OFF' : '🔊 Audio: ON';
+    }
+
     _handleExit() {
       this._setState(STATES.EXITED);
       try {
@@ -835,6 +845,10 @@
 
       const showHud = nextState === STATES.PLAYING || nextState === STATES.PAUSED;
       this.ui.hud.classList.toggle('hidden', !showHud);
+      if (nextState !== STATES.PLAYING) {
+        this.ui.meltVignette.classList.add('hidden');
+        this.sound.setAmbience(nextState === STATES.FINALE_ANIM ? 0.3 : 0);
+      }
       this._syncTutorialBanner();
 
       const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -944,6 +958,23 @@
       );
       this.player.update(dt, this.input, this.world, this.sound, this.particles);
       this.particles.update(dt);
+
+      // Update snowstorm ambience & overheat warning alarm
+      const stormLevel = this.world.windActive
+        ? 0.88
+        : this.world.fogEnabled
+        ? 0.35 + this.world.fogIntensity * 0.45
+        : this.world.level.windStrength > 0
+        ? 0.4
+        : 0.22;
+      this.sound.setAmbience(stormLevel);
+
+      const anyCritical = this.world.kilns.some((k) => k.tempState === 'critical');
+      const anyMelting = this.world.cores.some((c) => !c.collected && c.melting);
+      if (anyCritical || anyMelting) {
+        this.sound.playOverheatAlarm(performance.now());
+      }
+      this.ui.meltVignette.classList.toggle('hidden', !anyMelting);
 
       const maxCam = Math.max(0, this.world.worldEndX - CONFIG.VIRTUAL_WIDTH);
       const targetCamX = Math.max(
@@ -1263,7 +1294,7 @@
       this.world.renderWorld(ctx, this.cameraX, this.timeSec);
 
       if (this.state !== STATES.TITLE && this.state !== STATES.INSTRUCTIONS && this.state !== STATES.LEVEL_SELECT && this.state !== STATES.EXITED) {
-        this.player.render(ctx);
+        this.player.render(ctx, this.timeSec);
       }
       this.particles.render(ctx);
       ctx.restore();

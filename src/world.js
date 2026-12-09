@@ -1181,10 +1181,14 @@
         ctx.restore();
 
         if (connMeta) {
+          ctx.save();
+          ctx.shadowColor = connMeta.color;
+          ctx.shadowBlur = 10 + Math.sin(timeSec * 5 + i) * 4;
           ctx.fillStyle = connMeta.color;
           ctx.beginPath();
           ctx.arc(zx, zy, 8, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         } else {
           ctx.strokeStyle = 'rgba(200, 235, 255, 0.45)';
           ctx.lineWidth = 1.5;
@@ -1253,8 +1257,21 @@
 
     _drawFragileCore(ctx, c, timeSec) {
       const floatY = Math.sin(c.phase) * 5;
+      const shakeX = c.melting ? Math.sin(timeSec * 42) * 2 : 0;
       ctx.save();
-      ctx.translate(c.x, c.y);
+      ctx.translate(c.x + shakeX, c.y);
+
+      // Expanding thermal shockwave rings when core is melting
+      if (c.melting) {
+        const ringT = (timeSec * 1.4) % 1;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 90, 110, ${(1 - ringT) * 0.8})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, floatY, 18 + ringT * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.fillStyle = '#163f63';
       ctx.strokeStyle = c.melting ? '#ff5a6e' : '#73d6f7';

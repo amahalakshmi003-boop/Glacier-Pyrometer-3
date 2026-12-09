@@ -349,11 +349,11 @@
       }
     }
 
-    render(ctx) {
+    render(ctx, timeSec = 0) {
       const blink = this.invulnTimer > 0 && Math.floor(this.invulnTimer * 14) % 2 === 0;
       if (blink) return;
 
-      this._renderPyrometerBeam(ctx);
+      this._renderPyrometerBeam(ctx, timeSec);
 
       const cx = this.x + this.w * 0.5;
       const cy = this.y + this.h * 0.5;
@@ -411,7 +411,7 @@
       ctx.restore();
     }
 
-    _renderPyrometerBeam(ctx) {
+    _renderPyrometerBeam(ctx, timeSec) {
       const originX = this.x + this.w * 0.5 + this.facing * 12;
       const originY = this.y + 18;
       const r = this.pyrometerReading;
@@ -419,18 +419,33 @@
 
       ctx.save();
       ctx.strokeStyle = filament.glow;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -timeSec * 38;
       ctx.beginPath();
       ctx.moveTo(originX, originY);
       ctx.lineTo(r.hitX, r.hitY);
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Travelling glowing filament pulse beads along the beam
+      for (let i = 0; i < 2; i++) {
+        const t = (timeSec * 1.6 + i * 0.5) % 1;
+        const px = originX + (r.hitX - originX) * t;
+        const py = originY + (r.hitY - originY) * t;
+        ctx.fillStyle = filament.color;
+        ctx.shadowColor = filament.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const ringR = 7 + Math.sin(timeSec * 6) * 1.5;
       ctx.strokeStyle = filament.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(r.hitX, r.hitY, 7, 0, Math.PI * 2);
+      ctx.arc(r.hitX, r.hitY, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = filament.color;
@@ -469,7 +484,10 @@
           y,
           vx: (Math.random() - 0.5) * 210,
           vy: -75 - Math.random() * 165,
-          size: 3 + Math.random() * 4,
+          size: 3 + Math.random() * 4.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 8,
+          crystal: true,
           life: 0.55 + Math.random() * 0.35,
           maxLife: 0.9,
           color
@@ -478,7 +496,7 @@
     }
 
     spawnBeam(x1, y1, x2, y2, color = '#8cf9ff') {
-      this.beams.push({ x1, y1, x2, y2, color, life: 0.3, maxLife: 0.3 });
+      this.beams.push({ x1, y1, x2, y2, color, life: 0.28, maxLife: 0.28 });
     }
 
     update(dt) {
@@ -487,6 +505,7 @@
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.vy += 420 * dt;
+        if (p.vRot) p.rot += p.vRot * dt;
         p.life -= dt;
         if (p.life <= 0) this.particles.splice(i, 1);
       }
@@ -516,7 +535,21 @@
       for (const p of this.particles) {
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         ctx.fillStyle = p.color;
-        ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        if (p.crystal) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot || 0);
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size);
+          ctx.lineTo(p.size * 0.65, 0);
+          ctx.lineTo(0, p.size);
+          ctx.lineTo(-p.size * 0.65, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+        }
       }
       ctx.globalAlpha = 1;
     }

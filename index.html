@@ -10,6 +10,7 @@
   <main class="app-shell">
     <section id="game-stage" class="game-stage" aria-label="Crevasse Bridge Pyrometer Game Stage">
       <canvas id="game-canvas"></canvas>
+      <div id="melt-vignette" class="melt-vignette hidden" aria-hidden="true"></div>
 
       <!-- Active Gameplay HUD -->
       <header id="hud" class="hud hidden" aria-live="polite">
@@ -148,6 +149,8 @@
             <span>E / Click: Connect</span>
             <span>•</span>
             <span>F: Rotate Kiln</span>
+            <span>•</span>
+            <button id="btn-title-mute" class="inline-mute-btn" type="button" title="Toggle Sound (M)">🔊 Audio: ON</button>
           </div>
         </div>
       </section>
