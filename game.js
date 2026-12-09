@@ -1,6 +1,6 @@
 /**
  * Crevasse Bridge Pyrometer - Main Initialization System, State Machine,
- * Player Interaction Controller, and 5-Level Puzzle Game Loop.
+ * 4-Color Kiln-Zone Filament Logic Controller, and 5-Level Puzzle Loop.
  */
 (function (global) {
   'use strict';
@@ -29,8 +29,8 @@
         hudLevel: document.getElementById('hud-level'),
         hudIntegrity: document.getElementById('hud-integrity'),
         hudCores: document.getElementById('hud-cores'),
-        hudCryoCount: document.getElementById('hud-cryo-count'),
-        hudWarmCount: document.getElementById('hud-warm-count'),
+        hudHeatFill: document.getElementById('hud-heat-fill'),
+        hudHeatPct: document.getElementById('hud-heat-pct'),
         pyroPill: document.getElementById('pyrometer-pill'),
         pyroTemp: document.getElementById('pyro-temp'),
         pyroLabel: document.getElementById('pyro-label'),
@@ -39,9 +39,12 @@
         hudScore: document.getElementById('hud-score'),
         touchControls: document.getElementById('touch-controls'),
 
-        btnModeCryo: document.getElementById('btn-mode-cryo'),
-        btnModeWarm: document.getElementById('btn-mode-warm'),
-        btnModeProbe: document.getElementById('btn-mode-probe'),
+        btnFilRed: document.getElementById('btn-fil-red'),
+        btnFilBlue: document.getElementById('btn-fil-blue'),
+        btnFilGreen: document.getElementById('btn-fil-green'),
+        btnFilYellow: document.getElementById('btn-fil-yellow'),
+        btnRotateKiln: document.getElementById('btn-rotate-kiln'),
+
         btnResetLevel: document.getElementById('btn-reset-level'),
         btnMute: document.getElementById('btn-mute'),
         btnPause: document.getElementById('btn-pause'),
@@ -72,6 +75,7 @@
         btnPauseReset: document.getElementById('btn-pause-reset'),
         btnPauseTitle: document.getElementById('btn-pause-title'),
         btnNextLevel: document.getElementById('btn-next-level'),
+        btnRetryLevel: document.getElementById('btn-retry-level'),
         btnPlayAgain: document.getElementById('btn-play-again'),
         btnEndTitle: document.getElementById('btn-end-title'),
         btnRelaunch: document.getElementById('btn-relaunch'),
@@ -79,8 +83,8 @@
         touchLeft: document.getElementById('touch-left'),
         touchRight: document.getElementById('touch-right'),
         touchJump: document.getElementById('touch-jump'),
-        touchPulse: document.getElementById('touch-pulse'),
-        touchInteract: document.getElementById('touch-interact')
+        touchApply: document.getElementById('touch-apply'),
+        touchRotate: document.getElementById('touch-rotate')
       };
 
       this.sound = new SoundEngine();
@@ -90,7 +94,7 @@
       this.levelIndex = 0;
       this.score = 0;
       this.totalCoresCollected = 0;
-      this.pulseMode = 'cryo'; // 'cryo' | 'warm' | 'probe'
+      this.selectedColor = 'red'; // 'red' | 'blue' | 'green' | 'yellow'
       this.cameraX = 0;
       this.timeSec = 0;
       this.lastFrameTime = 0;
@@ -164,10 +168,14 @@
         this.startNewExpedition();
       });
 
-      // Interactive Filament Color Selectors
-      this.ui.btnModeCryo.addEventListener('click', () => this._selectFilament('cryo'));
-      this.ui.btnModeWarm.addEventListener('click', () => this._selectFilament('warm'));
-      this.ui.btnModeProbe.addEventListener('click', () => this._selectFilament('probe'));
+      // 4-Color Filament Selectors + Rotate Control
+      this.ui.btnFilRed.addEventListener('click', () => this._selectFilament('red'));
+      this.ui.btnFilBlue.addEventListener('click', () => this._selectFilament('blue'));
+      this.ui.btnFilGreen.addEventListener('click', () => this._selectFilament('green'));
+      this.ui.btnFilYellow.addEventListener('click', () => this._selectFilament('yellow'));
+      this.ui.btnRotateKiln.addEventListener('click', () => {
+        if (this.state === STATES.PLAYING) this._rotateNearestKiln();
+      });
 
       this.ui.btnResetLevel.addEventListener('click', () => {
         if (this.state === STATES.PLAYING) {
@@ -215,6 +223,12 @@
         this._setState(STATES.PLAYING);
       });
 
+      this.ui.btnRetryLevel.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadLevel(this.levelIndex, true);
+        this._setState(STATES.PLAYING);
+      });
+
       this.ui.btnPlayAgain.addEventListener('click', () => {
         this.sound.playClick();
         this.startNewExpedition();
@@ -246,18 +260,17 @@
         }
 
         if (this.state === STATES.PLAYING) {
-          if (e.code === 'Digit1') this._selectFilament('cryo');
-          if (e.code === 'Digit2') this._selectFilament('warm');
-          if (e.code === 'Digit3') this._selectFilament('probe');
+          if (e.code === 'Digit1') this._selectFilament('red');
+          if (e.code === 'Digit2') this._selectFilament('blue');
+          if (e.code === 'Digit3') this._selectFilament('green');
+          if (e.code === 'Digit4') this._selectFilament('yellow');
           if (e.code === 'KeyQ') {
-            const order = ['cryo', 'warm', 'probe'];
-            const next = order[(order.indexOf(this.pulseMode) + 1) % order.length];
+            const order = CONFIG.PYROMETER.COLOR_ORDER;
+            const next = order[(order.indexOf(this.selectedColor) + 1) % order.length];
             this._selectFilament(next);
           }
-          if (e.code === 'KeyE') this._interactWithKiln();
-          if (e.code === 'KeyC') this._firePulse('cryo');
-          if (e.code === 'KeyV') this._firePulse('warm');
-          if (e.code === 'KeyF') this._firePulse(this.pulseMode);
+          if (e.code === 'KeyE') this._applyToNearestKiln();
+          if (e.code === 'KeyF') this._rotateNearestKiln();
           if (e.code === 'KeyR') {
             this.sound.playClick();
             this._loadLevel(this.levelIndex, false);
@@ -319,14 +332,14 @@
         if (this.state === STATES.PLAYING) this.player.queueJump();
       }, { passive: false });
 
-      this.ui.touchPulse.addEventListener('touchstart', (e) => {
+      this.ui.touchApply.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if (this.state === STATES.PLAYING) this._firePulse(this.pulseMode);
+        if (this.state === STATES.PLAYING) this._applyToNearestKiln();
       }, { passive: false });
 
-      this.ui.touchInteract.addEventListener('touchstart', (e) => {
+      this.ui.touchRotate.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if (this.state === STATES.PLAYING) this._interactWithKiln();
+        if (this.state === STATES.PLAYING) this._rotateNearestKiln();
       }, { passive: false });
     }
 
@@ -342,82 +355,192 @@
     }
 
     _handleCanvasClick(button) {
-      const mode = button === 2 ? 'warm' : this.pulseMode;
       const hit = this.world.getInteractiveAt(this.input.pointerWorldX, this.input.pointerWorldY);
+      const px = this.player.x + this.player.w * 0.5;
 
-      if (hit && hit.type === 'kiln') {
-        if (hit.ref.nearPlayer) {
-          this._interactWithKiln(hit.ref);
-        } else {
-          this.sound.playInvalid();
-          this.world.spawnFloatingText(hit.ref.x, hit.ref.y - 68, 'MOVE CLOSER TO KILN', '#ff9b9b');
-          this._showToast('MOVE CLOSER TO KILN STATION', 'invalid');
-        }
+      if (!hit) {
+        this.sound.playInvalid();
+        this._showToast('CLICK A KILN ZONE OR PYROMETER ASSEMBLY', 'invalid');
         return;
       }
 
-      if (hit && hit.type === 'beacon') {
+      if (hit.type === 'beacon') {
         if (!hit.ref.unlocked) {
-          const collected = this.world.cores.filter((c) => c.collected).length;
           this.sound.playInvalid();
-          this._showToast(`COLLECT ALL CORES FIRST (${collected}/${this.world.cores.length})`, 'invalid');
+          this._showToast('REGULATE ALL KILNS & COLLECT CORES FIRST', 'invalid');
         } else {
           this._showToast('WALK TO THE BEACON TO ADVANCE', 'info');
         }
         return;
       }
 
-      if (hit && hit.type === 'bridge') {
-        this._firePulse(mode, hit.ref);
+      if (hit.type === 'kiln') {
+        if (Math.abs(px - hit.kiln.x) > 130) {
+          this.sound.playInvalid();
+          this.world.spawnFloatingText(hit.kiln.x, hit.kiln.y - 72, 'MOVE CLOSER TO KILN', '#ff8a98');
+          this._showToast('MOVE CLOSER TO KILN STATION', 'invalid');
+          return;
+        }
+        if (button === 2) {
+          this._rotateKiln(hit.kiln);
+        } else {
+          const targetZone = hit.kiln.zones.find((z) => !z.matched) || hit.kiln.zones[0];
+          this._connectZone(hit.kiln, targetZone, this.selectedColor);
+        }
         return;
       }
 
-      // Clicking elsewhere uses pyrometer's currently aimed bridge target (or reports invalid cleanly)
-      this._firePulse(mode, null);
+      if (hit.type === 'kilnZone') {
+        if (Math.abs(px - hit.kiln.x) > 460) {
+          this.sound.playInvalid();
+          this._showToast('KILN OUT OF PYROMETER RANGE', 'invalid');
+          return;
+        }
+        if (button === 2) {
+          this._rotateKiln(hit.kiln);
+        } else {
+          this._connectZone(hit.kiln, hit.zone, this.selectedColor);
+        }
+        return;
+      }
+
+      if (hit.type === 'bridge') {
+        if (hit.bridge.state === 'collapsed') {
+          this.sound.playInvalid();
+          this._showToast('BRIDGE COLLAPSED — PRESS [R] TO RESET', 'invalid');
+          return;
+        }
+        const dist = Math.abs(px - (hit.bridge.x + hit.bridge.w * 0.5));
+        if (dist > CONFIG.PYROMETER.RANGE + 60) {
+          this.sound.playInvalid();
+          this._showToast('BRIDGE OUT OF PYROMETER RANGE', 'invalid');
+          return;
+        }
+        if (hit.kiln && hit.zone) {
+          if (button === 2) this._rotateKiln(hit.kiln);
+          else this._connectZone(hit.kiln, hit.zone, this.selectedColor);
+        }
+      }
     }
 
-    _selectFilament(mode) {
-      this.pulseMode = mode;
-      if (this.player) this.player.activeFilament = mode;
+    _connectZone(kiln, zone, color) {
+      const res = this.world.connectFilamentToZone(kiln, zone, color);
+      if (!res.ok) {
+        this.sound.playInvalid();
+        this.world.spawnFloatingText(kiln.x, kiln.y - 122, res.reason, '#ffd447');
+        this._showToast(res.reason, 'invalid');
+        return;
+      }
+
+      const filMeta = CONFIG.PYROMETER.FILAMENTS[color];
+      const ox = this.player.x + this.player.w * 0.5 + this.player.facing * 12;
+      const oy = this.player.y + 18;
+      this.particles.spawnBeam(ox, oy, kiln.x, kiln.y - 96, filMeta.color);
+
+      if (res.matched) {
+        this.score += 75;
+        this.sound.playSectorClear();
+        this.particles.spawnIceShards(kiln.x, kiln.y - 96, 12, '#4ce89f');
+        this.world.spawnFloatingText(kiln.x, kiln.y - 126, `✓ ${zone.label} REGULATED`, '#4ce89f');
+        this._showToast(res.message, 'matched');
+      } else {
+        this.sound.playInvalid();
+        this.particles.spawnIceShards(kiln.x, kiln.y - 96, 10, '#ff5a6e');
+        this.world.spawnFloatingText(kiln.x, kiln.y - 126, `✕ MISMATCH · HEAT +`, '#ff5a6e');
+        this._showToast(res.message, 'invalid');
+      }
+      this._syncHUD();
+    }
+
+    _rotateKiln(kiln) {
+      const res = this.world.rotateKilnConnections(kiln);
+      if (!res.ok) {
+        this.sound.playInvalid();
+        this._showToast(res.reason, 'invalid');
+        return;
+      }
+
+      const ox = this.player.x + this.player.w * 0.5 + this.player.facing * 12;
+      const oy = this.player.y + 18;
+      this.particles.spawnBeam(ox, oy, kiln.x, kiln.y - 96, '#8eeaff');
+
+      if (res.regulated) {
+        this.score += 90;
+        this.sound.playSectorClear();
+        this.particles.spawnIceShards(kiln.x, kiln.y - 96, 14, '#4ce89f');
+        this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ KILN REGULATED!', '#4ce89f');
+        this._showToast(res.message, 'matched');
+      } else {
+        this.sound.playSelect();
+        this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ ROTATED', '#90f7ff');
+        this._showToast(res.message, 'info');
+      }
+      this._syncHUD();
+    }
+
+    _applyToNearestKiln() {
+      if (!this.world) return;
+      const nearby = this.world.kilns.find((k) => k.nearPlayer);
+      if (!nearby) {
+        this.sound.playInvalid();
+        this._showToast('MOVE CLOSER TO A KILN STATION', 'invalid');
+        return;
+      }
+      const targetZone = nearby.zones.find((z) => !z.matched) || nearby.zones[0];
+      this._connectZone(nearby, targetZone, this.selectedColor);
+    }
+
+    _rotateNearestKiln() {
+      if (!this.world) return;
+      const nearby = this.world.kilns.find((k) => k.nearPlayer);
+      if (!nearby) {
+        this.sound.playInvalid();
+        this._showToast('MOVE CLOSER TO A KILN TO ROTATE', 'invalid');
+        return;
+      }
+      this._rotateKiln(nearby);
+    }
+
+    _selectFilament(color) {
+      this.selectedColor = color;
+      if (this.player) this.player.activeFilament = color;
 
       const btns = {
-        cryo: this.ui.btnModeCryo,
-        warm: this.ui.btnModeWarm,
-        probe: this.ui.btnModeProbe
+        red: this.ui.btnFilRed,
+        blue: this.ui.btnFilBlue,
+        green: this.ui.btnFilGreen,
+        yellow: this.ui.btnFilYellow
       };
 
       Object.entries(btns).forEach(([key, btn]) => {
-        btn.classList.toggle('active', key === mode);
+        btn.classList.toggle('active', key === color);
         btn.classList.remove('selected-pop');
-        if (key === mode) {
-          void btn.offsetWidth; // trigger CSS pop animation cleanly
+        if (key === color) {
+          void btn.offsetWidth;
           btn.classList.add('selected-pop');
         }
       });
 
       if (this.state === STATES.PLAYING) {
-        const meta = CONFIG.PYROMETER.FILAMENTS[mode];
+        const meta = CONFIG.PYROMETER.FILAMENTS[color];
         this.sound.playSelect();
-        this._showToast(
-          `${meta.name.toUpperCase()} FILAMENT · ${meta.action}`,
-          mode === 'warm' ? 'warm' : 'info'
-        );
+        this._showToast(`${meta.label} FILAMENT SELECTED`, 'info');
       }
     }
 
     _showToast(message, variant = 'info') {
-      this._toastTimer = 2.0;
+      this._toastTimer = 2.1;
       this.ui.actionToast.textContent = message;
       this.ui.actionToast.className = 'action-toast';
       if (variant === 'invalid') this.ui.actionToast.classList.add('toast-invalid');
-      else if (variant === 'warm') this.ui.actionToast.classList.add('toast-warm');
+      else if (variant === 'matched') this.ui.actionToast.classList.add('toast-matched');
     }
 
     _loadPreviewWorld() {
       this.levelIndex = 0;
       this.world = new GlacierWorld(0);
       const sp = this.world.level.spawn;
-      this.player = new Explorer(sp.x, sp.y, 3, 1);
+      this.player = new Explorer(sp.x, sp.y);
       this.cameraX = 0;
       this.particles = new ParticleSystem();
     }
@@ -428,7 +551,7 @@
       this.score = 0;
       this.totalCoresCollected = 0;
       this._loadLevel(0, true);
-      this._selectFilament('cryo');
+      this._selectFilament('red');
       this._setState(STATES.PLAYING);
     }
 
@@ -436,13 +559,8 @@
       const prevIntegrity = this.player ? this.player.integrity : CONFIG.PLAYER.MAX_INTEGRITY;
       this.world = new GlacierWorld(index);
       const lvl = this.world.level;
-      this.player = new Explorer(
-        lvl.spawn.x,
-        lvl.spawn.y,
-        lvl.startCryoCharges,
-        lvl.startWarmCharges
-      );
-      this.player.activeFilament = this.pulseMode;
+      this.player = new Explorer(lvl.spawn.x, lvl.spawn.y);
+      this.player.activeFilament = this.selectedColor;
       this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : Math.max(1, prevIntegrity);
       this.cameraX = 0;
       this.particles = new ParticleSystem();
@@ -452,52 +570,12 @@
       this._syncHUD();
     }
 
-    _firePulse(mode, explicitTarget = null) {
-      if (!this.player || !this.world) return;
-      const result = this.player.applyThermalPulse(mode, this.world, this.sound, this.particles, explicitTarget);
-      if (!result.ok) {
-        this._showToast(result.message, 'invalid');
-        return;
-      }
-
-      if (!result.isProbe) {
-        this.score += 15;
-        this._showToast(result.message, mode === 'warm' ? 'warm' : 'info');
-      } else {
-        this._showToast(result.message, 'info');
-      }
-      this._syncHUD();
-    }
-
-    _interactWithKiln(specificKiln = null) {
-      if (!this.world || !this.player) return;
-      const nearby = specificKiln || this.world.kilns.find((k) => k.nearPlayer);
-      if (!nearby) {
-        this.sound.playInvalid();
-        this._showToast('NO KILN STATION NEARBY', 'invalid');
-        return;
-      }
-
-      this.world.toggleKiln(nearby);
-      this.player.warmCharges = Math.max(this.player.warmCharges, this.world.level.startWarmCharges);
-      this.sound.playCryoPulse();
-      this.particles.spawnIceShards(nearby.x, nearby.y - 36, 12, '#ffba66');
-
-      const msg =
-        nearby.links.length > 0
-          ? `KILN ${nearby.active ? 'ENGAGED' : 'STANDBY'} — CONDUITS UPDATED`
-          : 'WARM CHARGES RECHARGED AT KILN';
-      this.world.spawnFloatingText(nearby.x, nearby.y - 72, msg, '#ffba66');
-      this._showToast(msg, 'warm');
-      this._syncHUD();
-    }
-
     _handleExit() {
       this._setState(STATES.EXITED);
       try {
         window.close();
       } catch (_) {
-        // Browser tabs not opened via script remain open with Exit screen
+        // Fallback handled by Exit screen
       }
     }
 
@@ -545,7 +623,7 @@
 
       if (this.state === STATES.TITLE || this.state === STATES.INSTRUCTIONS) {
         this.cameraX = (this.timeSec * 28) % Math.max(1, this.world.worldEndX - CONFIG.VIRTUAL_WIDTH);
-        this.world.update(dt, -999, -999);
+        this.world.update(dt, -999, -999, false);
         return;
       }
 
@@ -559,7 +637,8 @@
       this.world.update(
         dt,
         this.player.x + this.player.w * 0.5,
-        this.player.y + this.player.h * 0.5
+        this.player.y + this.player.h * 0.5,
+        true
       );
       this.player.update(dt, this.input, this.world, this.sound, this.particles);
       this.particles.update(dt);
@@ -571,18 +650,23 @@
       );
       this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 7.5);
 
-      this._checkCoresAndPickups();
+      this._checkCores();
       this._checkHazards();
       this._checkGoal();
       this._syncHUD();
     }
 
-    _checkCoresAndPickups() {
+    _checkCores() {
       const px = this.player.x + this.player.w * 0.5;
       const py = this.player.y + this.player.h * 0.5;
 
       for (const c of this.world.cores) {
         if (c.collected) continue;
+        if (c.melted) {
+          this.sound.playDamage();
+          this._showEndScreen(false, 'A Kiln overheated and melted a Fragile Glowing Core! Match filament colors to regulate Kilns.');
+          return;
+        }
         if (Math.hypot(c.x - px, c.y - py) < 38) {
           c.collected = true;
           this.totalCoresCollected += 1;
@@ -591,34 +675,20 @@
           this.particles.spawnIceShards(c.x, c.y, 14, '#8ef9ff');
           const count = this.world.cores.filter((item) => item.collected).length;
           const msg =
-            count === this.world.cores.length
-              ? 'ALL CORES HARVESTED — BEACON UNLOCKED!'
-              : `FRAGILE CORE (${count}/${this.world.cores.length})`;
-          this._showToast(msg, 'info');
-        }
-      }
-
-      for (const p of this.world.pickups) {
-        if (p.collected) continue;
-        if (Math.hypot(p.x - px, p.y - py) < 34) {
-          p.collected = true;
-          this.player.cryoCharges += 1;
-          this.score += 40;
-          this.sound.playPickup(true);
-          this.particles.spawnIceShards(p.x, p.y, 10, '#7cf3ff');
-          this._showToast('+1 CRYO CHARGE', 'info');
+            count === this.world.cores.length && this.world.areAllKilnsRegulated()
+              ? 'ALL CORES PROTECTED & HARVESTED — BEACON ACTIVE!'
+              : `FRAGILE CORE SECURED (${count}/${this.world.cores.length})`;
+          this._showToast(msg, 'matched');
         }
       }
     }
 
     _checkHazards() {
-      // Crevasse fall collision
       if (this.player.y > CONFIG.CREVASSE_DEATH_Y) {
         this._damagePlayer(true, 'FELL INTO CREVASSE');
         return;
       }
 
-      // Jagged frost spike obstacle collision
       const hitSpike = this.player.checkSpikeCollision(this.world);
       if (hitSpike) {
         this.player.vy = -340;
@@ -634,7 +704,7 @@
       this._showToast(reason, 'invalid');
 
       if (this.player.integrity <= 0) {
-        this._showEndScreen(false);
+        this._showEndScreen(false, 'The glacial abyss claimed your expedition. Retry the level or restart.');
         return;
       }
 
@@ -656,8 +726,10 @@
 
       if (!b.unlocked) {
         if (this._toastTimer <= 0) {
-          const collected = this.world.cores.filter((c) => c.collected).length;
-          this._showToast(`COLLECT ALL CORES FIRST (${collected}/${this.world.cores.length})`, 'invalid');
+          const msg = !this.world.areAllKilnsRegulated()
+            ? 'REGULATE ALL KILN ZONES FIRST'
+            : 'COLLECT ALL FRAGILE CORES FIRST';
+          this._showToast(msg, 'invalid');
         }
         return;
       }
@@ -668,22 +740,23 @@
       if (this.levelIndex < LEVELS.length - 1) {
         this.ui.levelClearTitle.textContent = `${this.world.level.name} Cleared`;
         this.ui.levelClearStats.textContent =
-          `${this.world.level.subtitle} Score: ${this.score}`;
+          `All Kiln Zones regulated and Fragile Cores secured. Score: ${this.score}`;
         this._setState(STATES.LEVEL_CLEAR);
       } else {
         this._showEndScreen(true);
       }
     }
 
-    _showEndScreen(victory) {
-      this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'SIGNAL LOST';
-      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : 'Lost in the Crevasse';
+    _showEndScreen(victory, customReason = null) {
+      this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'EXPEDITION HALTED';
+      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : 'Thermal Failure';
       this.ui.endSummary.textContent = victory
-        ? 'You balanced every Kiln Station, stabilized the ice bridges, and harvested all Fragile Glowing Cores.'
-        : 'The glacial abyss claimed your expedition. Press Play Again or reset earlier next time.';
+        ? 'You matched every filament color, regulated all Kiln Stations, and protected every Fragile Glowing Core.'
+        : customReason || 'Recalibrate the Kiln Zones and try again.';
       this.ui.endScore.textContent = String(this.score);
       this.ui.endCores.textContent = String(this.totalCoresCollected);
       this.ui.endLevels.textContent = `${victory ? LEVELS.length : this.levelIndex} / ${LEVELS.length}`;
+      this.ui.btnRetryLevel.classList.toggle('hidden', victory);
       this._setState(victory ? STATES.VICTORY : STATES.GAMEOVER);
     }
 
@@ -694,10 +767,11 @@
       const collectedInLevel = this.world.cores.filter((c) => c.collected).length;
       this.ui.hudCores.textContent = `${collectedInLevel} / ${this.world.cores.length}`;
 
-      this.ui.hudCryoCount.textContent = String(this.player.cryoCharges);
-      this.ui.hudWarmCount.textContent = String(this.player.warmCharges);
-      this.ui.btnModeCryo.classList.toggle('depleted', this.player.cryoCharges <= 0);
-      this.ui.btnModeWarm.classList.toggle('depleted', this.player.warmCharges <= 0);
+      const maxHeat = Math.round(this.world.getMaxOverheatRisk());
+      this.ui.hudHeatFill.style.width = `${maxHeat}%`;
+      this.ui.hudHeatFill.style.backgroundColor =
+        maxHeat > 75 ? '#ff5a6e' : maxHeat > 35 ? '#ffd447' : '#4ce89f';
+      this.ui.hudHeatPct.textContent = `${maxHeat}%`;
 
       if (this._lastRenderedIntegrity !== this.player.integrity) {
         this._lastRenderedIntegrity = this.player.integrity;
@@ -710,7 +784,7 @@
       }
 
       const r = this.player.pyrometerReading;
-      this.ui.pyroTemp.textContent = `${Math.round(r.tempC)}°C`;
+      this.ui.pyroTemp.textContent = `${r.tempC}°C`;
       this.ui.pyroLabel.textContent = r.label;
       this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
 

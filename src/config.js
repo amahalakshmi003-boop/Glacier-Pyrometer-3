@@ -1,6 +1,6 @@
 /**
- * Configuration, alpine icefield palette, physics constants, and thermal logic rules
- * for Crevasse Bridge Pyrometer (5-Level 2D Logic Puzzle).
+ * Configuration, alpine icefield palette, physics constants, and
+ * 4-color Kiln-Zone Pyrometer puzzle rules for Crevasse Bridge Pyrometer.
  */
 (function (global) {
   'use strict';
@@ -12,19 +12,10 @@
     MAX_FALL_SPEED: 980,
     CREVASSE_DEATH_Y: 750,
 
-    // Bridge temperature stability thresholds (°C)
-    THERMAL: {
-      SOLID_MIN: -18,
-      SOLID_MAX: -6,
-      STEP_DELTA: 12,
-      MIN_TEMP: -36,
-      MAX_TEMP: 14
-    },
-
     PLAYER: {
       WIDTH: 32,
       HEIGHT: 50,
-      MOVE_SPEED: 290,
+      MOVE_SPEED: 295,
       ACCEL: 2400,
       FRICTION: 2200,
       JUMP_VELOCITY: -635,
@@ -33,37 +24,56 @@
     },
 
     PYROMETER: {
-      RANGE: 420,
+      RANGE: 480,
+      COLOR_ORDER: ['red', 'blue', 'green', 'yellow'],
       FILAMENTS: {
-        cryo: {
-          id: 'cryo',
-          name: 'Ice Cyan',
-          action: 'COOL -12°C',
-          color: '#56e8ff',
-          beamRgba: 'rgba(86, 232, 255, 0.72)',
-          deltaC: -12
+        red: {
+          id: 'red',
+          name: 'Red',
+          label: 'RED',
+          color: '#ff5a6e',
+          glow: 'rgba(255, 90, 110, 0.72)',
+          key: '1'
         },
-        warm: {
-          id: 'warm',
-          name: 'Ember Gold',
-          action: 'WARM +12°C',
-          color: '#ffad4c',
-          beamRgba: 'rgba(255, 173, 76, 0.78)',
-          deltaC: 12
+        blue: {
+          id: 'blue',
+          name: 'Blue',
+          label: 'BLUE',
+          color: '#4cc9ff',
+          glow: 'rgba(76, 201, 255, 0.72)',
+          key: '2'
         },
-        probe: {
-          id: 'probe',
-          name: 'Frost White',
-          action: 'INSPECT 0°C',
-          color: '#e8f9ff',
-          beamRgba: 'rgba(232, 249, 255, 0.68)',
-          deltaC: 0
+        green: {
+          id: 'green',
+          name: 'Green',
+          label: 'GREEN',
+          color: '#4ce89f',
+          glow: 'rgba(76, 232, 159, 0.72)',
+          key: '3'
+        },
+        yellow: {
+          id: 'yellow',
+          name: 'Yellow',
+          label: 'YELLOW',
+          color: '#ffd447',
+          glow: 'rgba(255, 212, 71, 0.75)',
+          key: '4'
         }
       }
     },
 
+    KILN: {
+      REGULATED_TEMP_C: -12,
+      STANDBY_TEMP_C: 2,
+      OVERHEAT_TEMP_C: 48,
+      HEAT_RISE_PER_MISMATCH: 2.8,  // % overheating risk per second per mismatched zone
+      MISMATCH_SPIKE: 12,           // instant % heat spike on connecting an incorrect color
+      HEAT_COOL_REGULATED: 24,      // % overheating risk recovery per second when regulated
+      CORE_MELT_RATE: 11            // % core melt per second when kiln risk >= 85%
+    },
+
     BRIDGE: {
-      CRACK_TIME_UNSTABLE: 0.42
+      CRACK_TIME_UNSTABLE: 0.45
     },
 
     THEME: {
@@ -84,20 +94,16 @@
       CREVASSE_WALL: '#0b2945',
       CREVASSE_ABYSS: '#020913',
       BRIDGE_SOLID: '#68ecff',
-      BRIDGE_MELT: '#f5a94c',
-      BRIDGE_BRITTLE: '#c5d8ff',
+      BRIDGE_UNSTABLE: '#f5a94c',
       KILN_BODY: '#1f3b54',
       KILN_TRIM: '#79c6e8',
-      KILN_EMBER: '#ffae52',
-      CORE_CYAN: '#8ef9ff',
-      CORE_GOLD: '#ffe49e'
+      CORE_CYAN: '#8ef9ff'
     }
   };
 
   global.CBP = global.CBP || {};
   global.CBP.CONFIG = CONFIG;
 
-  // Fallback polyfill for CanvasRenderingContext2D.roundRect on older browsers
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
       const radius = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);

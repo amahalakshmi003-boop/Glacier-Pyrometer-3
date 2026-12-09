@@ -25,6 +25,13 @@
                 <span class="hud-label">CORES</span>
                 <span id="hud-cores" class="hud-mono">0 / 2</span>
               </div>
+              <div class="heat-wrap" title="Peak Kiln Overheating Risk">
+                <span class="hud-label">HEAT</span>
+                <div class="heat-track">
+                  <div id="hud-heat-fill" class="heat-fill"></div>
+                </div>
+                <span id="hud-heat-pct" class="hud-mono">0%</span>
+              </div>
             </div>
           </div>
         </div>
@@ -32,23 +39,28 @@
         <div class="hud-group hud-center">
           <div id="pyrometer-pill" class="pyrometer-pill status-safe">
             <span class="pyro-dot"></span>
-            <span id="pyro-temp" class="pyro-temp">-14°C</span>
+            <span id="pyro-temp" class="pyro-temp">-12°C</span>
             <span id="pyro-label" class="pyro-label">SOLID GLACIER ICE</span>
           </div>
-          <div class="filament-bar" role="group" aria-label="Interactive Filament Color Selectors">
-            <button id="btn-mode-cryo" class="filament-btn filament-cryo active" type="button" title="Ice Cyan Filament: Cool -12°C (Key 1 / C)">
-              <span class="filament-swatch swatch-cryo"></span>
-              <span class="filament-name">1 · CYAN (-12°)</span>
-              <span id="hud-cryo-count" class="filament-count">3</span>
+          <div class="filament-bar" role="group" aria-label="Filament Color Selectors">
+            <button id="btn-fil-red" class="filament-btn fil-red active" type="button" title="Select Red Filament (Key 1)">
+              <span class="filament-swatch swatch-red"></span>
+              <span>1·RED</span>
             </button>
-            <button id="btn-mode-warm" class="filament-btn filament-warm" type="button" title="Ember Gold Filament: Warm +12°C (Key 2 / V)">
-              <span class="filament-swatch swatch-warm"></span>
-              <span class="filament-name">2 · AMBER (+12°)</span>
-              <span id="hud-warm-count" class="filament-count">1</span>
+            <button id="btn-fil-blue" class="filament-btn fil-blue" type="button" title="Select Blue Filament (Key 2)">
+              <span class="filament-swatch swatch-blue"></span>
+              <span>2·BLUE</span>
             </button>
-            <button id="btn-mode-probe" class="filament-btn filament-probe" type="button" title="Frost White Filament: Inspect Bridge (Key 3)">
-              <span class="filament-swatch swatch-probe"></span>
-              <span class="filament-name">3 · PROBE</span>
+            <button id="btn-fil-green" class="filament-btn fil-green" type="button" title="Select Green Filament (Key 3)">
+              <span class="filament-swatch swatch-green"></span>
+              <span>3·GREEN</span>
+            </button>
+            <button id="btn-fil-yellow" class="filament-btn fil-yellow" type="button" title="Select Yellow Filament (Key 4)">
+              <span class="filament-swatch swatch-yellow"></span>
+              <span>4·YELLOW</span>
+            </button>
+            <button id="btn-rotate-kiln" class="filament-btn fil-rotate" type="button" title="Rotate Nearest Kiln Connections (Key F)">
+              <span>↻ ROTATE [F]</span>
             </button>
           </div>
           <div id="action-toast" class="action-toast hidden" aria-live="polite"></div>
@@ -75,8 +87,8 @@
           <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
         </div>
         <div class="touch-cluster">
-          <button id="touch-interact" class="touch-btn" type="button" aria-label="Toggle Kiln">⚙ KILN</button>
-          <button id="touch-pulse" class="touch-btn touch-cryo" type="button" aria-label="Fire Thermal Pulse">❄ PULSE</button>
+          <button id="touch-rotate" class="touch-btn" type="button" aria-label="Rotate Kiln">↻ ROTATE</button>
+          <button id="touch-apply" class="touch-btn touch-cryo" type="button" aria-label="Apply Filament">⚡ APPLY</button>
           <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲ JUMP</button>
         </div>
       </div>
@@ -90,9 +102,9 @@
             <span class="title-accent">PYROMETER</span>
           </h1>
           <p class="game-subtitle">
-            Balance Kiln Stations and Pyrometer pulses across five alpine icefield levels.
-            Temper unstable ice bridges to -18°C..-6°C, harvest every Fragile Glowing Core,
-            and unlock each Outpost Beacon.
+            Match Red, Blue, Green, and Yellow filaments to each Kiln Zone's target color.
+            Regulate kiln temperatures to stabilize ice bridges, prevent overheating, and protect
+            every Fragile Glowing Core from melting.
           </p>
 
           <div class="menu-actions">
@@ -106,11 +118,11 @@
             <span>•</span>
             <span>Space / W: Jump</span>
             <span>•</span>
-            <span>E: Toggle Kiln</span>
+            <span>1-4: Filament Color</span>
             <span>•</span>
-            <span>Click / C / V: Cryo / Warm</span>
+            <span>E / Click: Connect</span>
             <span>•</span>
-            <span>R: Reset Level</span>
+            <span>F: Rotate Kiln</span>
           </div>
         </div>
       </section>
@@ -119,28 +131,28 @@
       <section id="instructions-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
         <div class="frost-panel instructions-panel">
           <div class="ice-badge">EXPEDITION FIELD MANUAL</div>
-          <h2 class="panel-heading">Puzzle Rules &amp; Controls</h2>
+          <h2 class="panel-heading">Kiln-Zone Pyrometer Puzzle Guide</h2>
 
           <div class="instructions-grid">
             <article class="info-card">
-              <h3>1. Temper Every Ice Bridge</h3>
-              <p>Each Crevasse-Bridge Pyrometer Assembly monitors bridge temperature. Bridges are safe to cross only between <strong>-18°C and -6°C</strong>. Melting or brittle bridges fracture underfoot!</p>
+              <h3>1. Match Filaments to Kiln Zones</h3>
+              <p>Each Kiln Zone displays an outer <strong>Target Color ring</strong> (Red, Blue, Green, or Yellow). Select a matching filament with keys <strong>1–4</strong> (or the top bar) and click a Kiln Zone, Pyrometer Assembly, or press <strong>E</strong> near a Kiln.</p>
             </article>
             <article class="info-card">
-              <h3>2. Kiln Stations &amp; Conduits</h3>
-              <p>Stand beside a <strong>Kiln Station</strong> and press <strong>E</strong> to toggle its wired thermal conduits across linked bridges and recharge your Warm pulses.</p>
+              <h3>2. Rotate Filament Connections</h3>
+              <p>Press <strong>F</strong> (or click <strong>↻ ROTATE</strong> / Right-Click a Kiln) to rotate filament connections across a Kiln's zones when colors are swapped.</p>
             </article>
             <article class="info-card">
-              <h3>3. Filament Selectors &amp; Mouse Clicks</h3>
-              <p>Choose a <strong>Filament Color</strong> at the top (<strong>1 Cyan</strong> Cool -12°C, <strong>2 Amber</strong> Warm +12°C, <strong>3 White</strong> Free Inspect) and <strong>Left Click</strong> any Ice Bridge or Pyrometer Assembly to operate it.</p>
+              <h3>3. Prevent Overheating &amp; Core Melt</h3>
+              <p><strong>Correct matches (✓)</strong> regulate kiln temperature and freeze Ice Bridges solid. <strong>Incorrect matches (✕)</strong> raise Overheating Risk — at 100%, Fragile Cores start melting!</p>
             </article>
             <article class="info-card">
-              <h3>4. Fragile Cores &amp; Thermal Zones</h3>
+              <h3>4. Color &amp; Status Indicators</h3>
               <ul class="thermal-legend">
-                <li><span class="swatch swatch-solid"></span><strong>-18°C to -6°C</strong> Tempered Solid (Safe)</li>
-                <li><span class="swatch swatch-melt"></span><strong>Above -6°C</strong> Melting Slush (Use Cryo ❄)</li>
-                <li><span class="swatch swatch-brittle"></span><strong>Below -18°C</strong> Cryo-Brittle (Use Warm 🔥)</li>
-                <li><span class="swatch swatch-core"></span><strong>Collect all Fragile Cores</strong> to unlock the Beacon</li>
+                <li><span class="swatch swatch-red"></span><span class="swatch swatch-blue"></span><span class="swatch swatch-green"></span><span class="swatch swatch-yellow"></span> Four Pyrometer Filaments (Keys 1–4)</li>
+                <li><span class="swatch swatch-match"></span><strong>✓ REGULATED</strong> — Bridge solid, cores safe</li>
+                <li><span class="swatch swatch-mismatch"></span><strong>✕ MISMATCH</strong> — Overheat rising, bridge unstable</li>
+                <li><span class="swatch swatch-core"></span><strong>Collect all Cores</strong> &amp; regulate Kilns to unlock Beacon</li>
               </ul>
             </article>
           </div>
@@ -189,7 +201,7 @@
               <span id="end-score" class="metric-value">0</span>
             </div>
             <div class="metric-box">
-              <span class="metric-label">CORES HARVESTED</span>
+              <span class="metric-label">CORES SAVED</span>
               <span id="end-cores" class="metric-value">0</span>
             </div>
             <div class="metric-box">
@@ -198,6 +210,7 @@
             </div>
           </div>
           <div class="menu-actions">
+            <button id="btn-retry-level" class="btn btn-primary hidden" type="button">Retry Current Level</button>
             <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
             <button id="btn-end-title" class="btn btn-secondary" type="button">Title Screen</button>
           </div>
