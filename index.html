@@ -15,27 +15,30 @@
       <header id="hud" class="hud hidden" aria-live="polite">
         <div class="hud-group hud-left">
           <div class="hud-card">
-            <span id="hud-level" class="hud-sector">Level 1: Moraine Threshold</span>
+            <div class="hud-level-row">
+              <span id="hud-level" class="hud-sector">Level 1: Basic Alignment</span>
+              <span id="hud-difficulty" class="diff-badge diff-tutorial">Tutorial</span>
+            </div>
             <div class="hud-stats-row">
               <div class="integrity-wrap" title="Suit Integrity">
                 <span class="hud-label">SUIT</span>
                 <div id="hud-integrity" class="integrity-pips"></div>
               </div>
-              <div class="cores-wrap" title="Fragile Glowing Cores Collected">
+              <div class="cores-wrap" title="Fragile Glowing Cores Collected & Safety Status">
                 <span class="hud-label">CORES</span>
-                <span id="hud-cores" class="hud-mono">0 / 2</span>
+                <span id="hud-cores" class="hud-mono">0/1</span>
+                <span id="hud-core-status" class="temp-badge state-safe">SAFE 100%</span>
               </div>
-              <div class="heat-wrap" title="Peak Kiln Temperature (Max Safe: 50°C)">
-                <span class="hud-label">PEAK</span>
-                <span id="hud-peak-temp" class="hud-mono">-4°C</span>
-                <span id="hud-temp-state" class="temp-badge state-safe">SAFE</span>
+              <div class="matches-wrap" title="Correct Filament Matches">
+                <span class="hud-label">MATCHES</span>
+                <span id="hud-matches" class="hud-mono">0/1</span>
               </div>
               <div id="hud-attempts-wrap" class="attempts-wrap hidden" title="Incorrect Alignments Remaining">
                 <span class="hud-label">ERR</span>
                 <span id="hud-attempts" class="hud-mono">3</span>
               </div>
             </div>
-            <div id="hud-zone-meters" class="zone-meters" aria-label="Kiln Zone Temperature Meters"></div>
+            <div id="hud-zone-meters" class="zone-meters" aria-label="Kiln Temperature Meters and Target Indicators"></div>
           </div>
         </div>
 
@@ -73,6 +76,13 @@
 
         <div class="hud-group hud-right">
           <div class="hud-card hud-score-card">
+            <div class="score-line" title="Peak Kiln Temperature (Max Safe: 50°C)">
+              <span class="hud-label">KILN PEAK</span>
+              <div class="peak-inline">
+                <span id="hud-peak-temp" class="hud-mono">-4°C</span>
+                <span id="hud-temp-state" class="temp-badge state-safe">SAFE</span>
+              </div>
+            </div>
             <div class="score-line">
               <span class="hud-label">TIME</span>
               <span id="hud-timer" class="hud-mono">02:00</span>

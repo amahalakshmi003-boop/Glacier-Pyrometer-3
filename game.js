@@ -31,8 +31,11 @@
       this.ui = {
         hud: document.getElementById('hud'),
         hudLevel: document.getElementById('hud-level'),
+        hudDifficulty: document.getElementById('hud-difficulty'),
         hudIntegrity: document.getElementById('hud-integrity'),
         hudCores: document.getElementById('hud-cores'),
+        hudCoreStatus: document.getElementById('hud-core-status'),
+        hudMatches: document.getElementById('hud-matches'),
         hudPeakTemp: document.getElementById('hud-peak-temp'),
         hudTempState: document.getElementById('hud-temp-state'),
         hudAttemptsWrap: document.getElementById('hud-attempts-wrap'),
@@ -1094,6 +1097,11 @@
         idSpan.className = 'zone-id';
         idSpan.textContent = z.label;
 
+        const targetSpan = document.createElement('span');
+        targetSpan.className = 'zone-target-label';
+        targetSpan.style.color = meta.color;
+        targetSpan.textContent = meta.label;
+
         const track = document.createElement('div');
         track.className = 'zone-bar-track';
 
@@ -1109,22 +1117,56 @@
         val.className = 'zone-temp-val';
         val.textContent = `${Math.round(z.tempC)}°C`;
 
+        const matchIcon = document.createElement('span');
+        matchIcon.className = 'zone-match-icon is-standby';
+        matchIcon.textContent = '•';
+
         meter.appendChild(dot);
         meter.appendChild(idSpan);
+        meter.appendChild(targetSpan);
         meter.appendChild(track);
         meter.appendChild(val);
+        meter.appendChild(matchIcon);
         this.ui.hudZoneMeters.appendChild(meter);
 
-        this._zoneMeterNodes.push({ zone: z, meter, fill, val });
+        this._zoneMeterNodes.push({ zone: z, meter, fill, val, matchIcon });
       }
     }
 
     _syncHUD() {
+      const diff = this.world.level.difficulty || 'Normal';
       this.ui.hudLevel.textContent = this.world.level.name;
+      this.ui.hudDifficulty.textContent = diff;
+      this.ui.hudDifficulty.className = `diff-badge diff-${diff.toLowerCase()}`;
       this.ui.hudScore.textContent = String(this.score);
 
       const collectedInLevel = this.world.cores.filter((c) => c.collected).length;
-      this.ui.hudCores.textContent = `${collectedInLevel} / ${this.world.cores.length}`;
+      this.ui.hudCores.textContent = `${collectedInLevel}/${this.world.cores.length}`;
+
+      // Core health / safety status across uncollected Fragile Cores
+      const activeCores = this.world.cores.filter((c) => !c.collected);
+      if (activeCores.length === 0) {
+        this.ui.hudCoreStatus.textContent = 'ALL SECURED';
+        this.ui.hudCoreStatus.className = 'temp-badge state-safe';
+      } else {
+        const anyMelting = activeCores.some((c) => c.melting);
+        const minIntegrity = Math.round(Math.min(...activeCores.map((c) => c.integrity)));
+        if (anyMelting) {
+          this.ui.hudCoreStatus.textContent = `MELTING ${minIntegrity}%`;
+          this.ui.hudCoreStatus.className = 'temp-badge state-critical';
+        } else if (minIntegrity < 99) {
+          this.ui.hudCoreStatus.textContent = `COOLING ${minIntegrity}%`;
+          this.ui.hudCoreStatus.className = 'temp-badge state-warning';
+        } else {
+          this.ui.hudCoreStatus.textContent = 'SAFE 100%';
+          this.ui.hudCoreStatus.className = 'temp-badge state-safe';
+        }
+      }
+
+      // Correct filament matches count
+      const allZones = this.world.getAllZones();
+      const matchedCount = allZones.filter((z) => z.matched).length;
+      this.ui.hudMatches.textContent = `${matchedCount}/${allZones.length}`;
 
       // Peak kiln temperature & Safe/Warning/Critical state
       const peakTemp = this.world.getPeakKilnTemp();
@@ -1144,7 +1186,7 @@
         this.ui.hudAttemptsWrap.classList.add('hidden');
       }
 
-      // Update per-zone temperature meters on HUD
+      // Update per-zone temperature meters & target match indicators on HUD
       const rangeSpan = CONFIG.KILN.MAX_TEMP_C - CONFIG.KILN.MIN_TEMP_C;
       for (const item of this._zoneMeterNodes) {
         const z = item.zone;
@@ -1154,6 +1196,21 @@
           z.tempState === 'critical' ? '#ff5a6e' : z.tempState === 'warning' ? '#ffd447' : '#4ce89f';
         item.val.textContent = `${Math.round(z.tempC)}°C`;
         item.meter.className = `zone-meter state-${z.tempState}`;
+
+        const lockInfo = this.world.isZoneLocked(z);
+        if (lockInfo.locked) {
+          item.matchIcon.textContent = '🔒';
+          item.matchIcon.className = 'zone-match-icon is-standby';
+        } else if (z.matched) {
+          item.matchIcon.textContent = '✓';
+          item.matchIcon.className = 'zone-match-icon is-matched';
+        } else if (z.connectedColor) {
+          item.matchIcon.textContent = '✕';
+          item.matchIcon.className = 'zone-match-icon is-mismatch';
+        } else {
+          item.matchIcon.textContent = '•';
+          item.matchIcon.className = 'zone-match-icon is-standby';
+        }
       }
 
       if (this._lastRenderedIntegrity !== this.player.integrity) {

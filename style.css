@@ -100,6 +100,14 @@ body {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
+.hud-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
 .hud-sector {
   display: block;
   font-size: 0.74rem;
@@ -107,22 +115,28 @@ body {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ice-cyan);
-  margin-bottom: 5px;
 }
 
 .hud-stats-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .integrity-wrap,
 .cores-wrap,
-.heat-wrap,
+.matches-wrap,
 .attempts-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.peak-inline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .attempts-wrap.low .hud-mono {
@@ -233,6 +247,24 @@ body {
   font-weight: 800;
   color: #d8f4ff;
 }
+
+.zone-target-label {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.zone-match-icon {
+  font-size: 0.68rem;
+  font-weight: 800;
+  min-width: 11px;
+  text-align: center;
+}
+
+.zone-match-icon.is-matched { color: #4ce89f; }
+.zone-match-icon.is-mismatch { color: #ff5a6e; }
+.zone-match-icon.is-standby { color: #8cb8d4; }
 
 .zone-bar-track {
   position: relative;
