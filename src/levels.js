@@ -286,7 +286,7 @@
         },
         {
           id: 'k3',
-          x: 895,
+          x: 775,
           y: 535,
           zones: [
             { id: 'z4', label: 'Z4', targetColor: 'green', connectedColor: 'blue', initialTempC: 10, heatRate: 0.9, bridgeId: 'b4', requiresZone: 'z3' }
@@ -303,17 +303,17 @@
       ],
       cores: [
         { id: 'c1', x: 615, y: 357, kilnId: 'k1' },
-        { id: 'c2', x: 635, y: 487, kilnId: 'k1' },
+        { id: 'c2', x: 585, y: 487, kilnId: 'k1' },
         { id: 'c3', x: 1320, y: 367, kilnId: 'k2' },
         { id: 'c4', x: 1350, y: 477, kilnId: 'k3' },
         { id: 'c5', x: 2360, y: 397, kilnId: 'k4' }
       ],
       obstacles: [
-        { x: 560, y: 535, w: 36, h: 34, kind: 'block' },
-        { x: 755, y: 535, w: 38, h: 34, kind: 'block' },
+        { x: 530, y: 535, w: 34, h: 34, kind: 'block' },
+        { x: 845, y: 535, w: 36, h: 34, kind: 'block' },
         { x: 1185, y: 525, w: 36, h: 34, kind: 'block' },
         { x: 655, y: 405, w: 28, h: 30, kind: 'movingIce', minX: 640, maxX: 730, speed: 95 },
-        { x: 685, y: 535, w: 30, h: 30, kind: 'snowball', minX: 660, maxX: 745, speed: 90 },
+        { x: 635, y: 535, w: 30, h: 30, kind: 'snowball', minX: 615, maxX: 730, speed: 90 },
         { x: 1410, y: 525, w: 32, h: 34, kind: 'movingIce', minX: 1385, maxX: 1495, speed: 110 }
       ],
       beacon: { x: 2790, y: 435 }

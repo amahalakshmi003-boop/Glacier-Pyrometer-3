@@ -87,7 +87,8 @@
 
       this.vy = Math.min(CONFIG.MAX_FALL_SPEED, this.vy + CONFIG.GRAVITY * dt);
 
-      // Horizontal move + Platform/Block collisions
+      // Horizontal move + Platform/Block collisions (resolved via prevX to prevent cross-platform teleporting)
+      const prevX = this.x;
       this.x += this.vx * dt;
       if (this.x < 8) {
         this.x = 8;
@@ -100,15 +101,15 @@
 
       for (const p of world.platforms) {
         if (
-          this.y + this.h > p.y + 10 &&
+          this.y + this.h > p.y + 14 &&
           this.y < p.y + p.h &&
           this.x + this.w > p.x &&
           this.x < p.x + p.w
         ) {
-          if (this.vx > 0) {
+          if (prevX + this.w <= p.x + 2) {
             this.x = p.x - this.w;
             this.vx = 0;
-          } else if (this.vx < 0) {
+          } else if (prevX >= p.x + p.w - 2) {
             this.x = p.x + p.w;
             this.vx = 0;
           }
@@ -118,15 +119,15 @@
       for (const o of world.obstacles) {
         if (o.kind !== 'block') continue;
         if (
-          this.y + this.h > o.top + 6 &&
+          this.y + this.h > o.top + 8 &&
           this.y < o.y &&
           this.x + this.w > o.x &&
           this.x < o.x + o.w
         ) {
-          if (this.vx > 0) {
+          if (prevX + this.w <= o.x + 2) {
             this.x = o.x - this.w;
             this.vx = 0;
-          } else if (this.vx < 0) {
+          } else if (prevX >= o.x + o.w - 2) {
             this.x = o.x + o.w;
             this.vx = 0;
           }
@@ -202,7 +203,7 @@
       } else {
         for (const p of world.platforms) {
           if (this.x + this.w > p.x + 4 && this.x < p.x + p.w - 4) {
-            if (prevTop >= p.y + p.h && this.y < p.y + p.h) {
+            if (prevTop >= p.y + p.h - 4 && this.y < p.y + p.h) {
               this.y = p.y + p.h;
               this.vy = 0;
               break;

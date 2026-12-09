@@ -272,26 +272,44 @@
         this.startNewExpedition();
       });
 
-      // 4-Color Filament Selectors + Rotate Control
-      this.ui.btnFilRed.addEventListener('click', () => this._selectFilament('red'));
-      this.ui.btnFilBlue.addEventListener('click', () => this._selectFilament('blue'));
-      this.ui.btnFilGreen.addEventListener('click', () => this._selectFilament('green'));
-      this.ui.btnFilYellow.addEventListener('click', () => this._selectFilament('yellow'));
-      this.ui.btnRotateKiln.addEventListener('click', () => {
+      // 4-Color Filament Selectors + Rotate Control (blur after click so Space jump never re-triggers HUD)
+      this.ui.btnFilRed.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._selectFilament('red');
+      });
+      this.ui.btnFilBlue.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._selectFilament('blue');
+      });
+      this.ui.btnFilGreen.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._selectFilament('green');
+      });
+      this.ui.btnFilYellow.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._selectFilament('yellow');
+      });
+      this.ui.btnRotateKiln.addEventListener('click', (e) => {
+        e.currentTarget.blur();
         if (this.state === STATES.PLAYING) this._rotateNearestKiln();
       });
 
-      this.ui.btnResetLevel.addEventListener('click', () => {
+      this.ui.btnResetLevel.addEventListener('click', (e) => {
+        e.currentTarget.blur();
         if (this.state === STATES.PLAYING) {
           this.sound.playClick();
           this.restartCurrentLevel();
         }
       });
 
-      this.ui.btnMute.addEventListener('click', () => this._toggleMute());
+      this.ui.btnMute.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this._toggleMute();
+      });
       this.ui.btnTitleMute.addEventListener('click', () => this._toggleMute());
 
-      this.ui.btnPause.addEventListener('click', () => {
+      this.ui.btnPause.addEventListener('click', (e) => {
+        e.currentTarget.blur();
         if (this.state === STATES.PLAYING) {
           this.sound.playClick();
           this._setState(STATES.PAUSED);
