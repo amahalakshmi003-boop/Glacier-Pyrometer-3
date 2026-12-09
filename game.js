@@ -1233,7 +1233,9 @@
         : customReason || 'Recalibrate the Kiln Zones and try again.';
       this.ui.endScore.textContent = String(this.score);
       this.ui.endCores.textContent = String(this.totalCoresCollected);
-      this.ui.endLevels.textContent = `${victory ? LEVELS.length : this.levelIndex} / ${LEVELS.length}`;
+      this.ui.endLevels.textContent = `${
+        victory ? LEVELS.length : this.progress.completedLevels.length
+      } / ${LEVELS.length}`;
 
       this.ui.btnRetryLevel.classList.toggle('hidden', victory);
       this.ui.btnPlayAgain.classList.toggle('hidden', !victory);
