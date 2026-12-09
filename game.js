@@ -1,18 +1,18 @@
 /**
  * Crevasse Bridge Pyrometer - Main Initialization System, State Machine,
- * Responsive Canvas Controller, and Game Loop.
+ * Responsive Canvas Controller, and 5-Level Puzzle Game Loop.
  */
 (function (global) {
   'use strict';
 
-  const { CONFIG, SoundEngine, GlacierWorld, Explorer, ParticleSystem } = global.CBP;
+  const { CONFIG, LEVELS, SoundEngine, GlacierWorld, Explorer, ParticleSystem } = global.CBP;
 
   const STATES = {
     TITLE: 'TITLE',
     INSTRUCTIONS: 'INSTRUCTIONS',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
-    SECTOR_CLEAR: 'SECTOR_CLEAR',
+    LEVEL_CLEAR: 'LEVEL_CLEAR',
     GAMEOVER: 'GAMEOVER',
     VICTORY: 'VICTORY',
     EXITED: 'EXITED'
@@ -26,46 +26,50 @@
 
       this.ui = {
         hud: document.getElementById('hud'),
-        hudSector: document.getElementById('hud-sector'),
+        hudLevel: document.getElementById('hud-level'),
         hudIntegrity: document.getElementById('hud-integrity'),
-        hudCryoFill: document.getElementById('hud-cryo-fill'),
-        hudCryoPct: document.getElementById('hud-cryo-pct'),
+        hudCores: document.getElementById('hud-cores'),
+        hudCryoCount: document.getElementById('hud-cryo-count'),
+        hudWarmCount: document.getElementById('hud-warm-count'),
         pyroPill: document.getElementById('pyrometer-pill'),
         pyroTemp: document.getElementById('pyro-temp'),
         pyroLabel: document.getElementById('pyro-label'),
         windAlert: document.getElementById('wind-alert'),
         hudScore: document.getElementById('hud-score'),
-        hudProgress: document.getElementById('hud-progress'),
         touchControls: document.getElementById('touch-controls'),
+
+        btnModeCryo: document.getElementById('btn-mode-cryo'),
+        btnModeWarm: document.getElementById('btn-mode-warm'),
+        btnResetLevel: document.getElementById('btn-reset-level'),
+        btnMute: document.getElementById('btn-mute'),
+        btnPause: document.getElementById('btn-pause'),
 
         titleScreen: document.getElementById('title-screen'),
         instructionsScreen: document.getElementById('instructions-screen'),
         pauseScreen: document.getElementById('pause-screen'),
-        sectorScreen: document.getElementById('sector-screen'),
+        levelScreen: document.getElementById('level-screen'),
         endScreen: document.getElementById('end-screen'),
         exitScreen: document.getElementById('exit-screen'),
 
-        sectorClearTitle: document.getElementById('sector-clear-title'),
-        sectorClearStats: document.getElementById('sector-clear-stats'),
+        levelClearTitle: document.getElementById('level-clear-title'),
+        levelClearStats: document.getElementById('level-clear-stats'),
 
         endBadge: document.getElementById('end-badge'),
         endTitle: document.getElementById('end-title'),
         endSummary: document.getElementById('end-summary'),
         endScore: document.getElementById('end-score'),
-        endFused: document.getElementById('end-fused'),
-        endSectors: document.getElementById('end-sectors'),
+        endCores: document.getElementById('end-cores'),
+        endLevels: document.getElementById('end-levels'),
 
         btnPlay: document.getElementById('btn-play'),
         btnInstructions: document.getElementById('btn-instructions'),
         btnExit: document.getElementById('btn-exit'),
         btnBackTitle: document.getElementById('btn-back-title'),
         btnInstructionsPlay: document.getElementById('btn-instructions-play'),
-        btnMute: document.getElementById('btn-mute'),
-        btnPause: document.getElementById('btn-pause'),
         btnResume: document.getElementById('btn-resume'),
-        btnRestart: document.getElementById('btn-restart'),
+        btnPauseReset: document.getElementById('btn-pause-reset'),
         btnPauseTitle: document.getElementById('btn-pause-title'),
-        btnNextSector: document.getElementById('btn-next-sector'),
+        btnNextLevel: document.getElementById('btn-next-level'),
         btnPlayAgain: document.getElementById('btn-play-again'),
         btnEndTitle: document.getElementById('btn-end-title'),
         btnRelaunch: document.getElementById('btn-relaunch'),
@@ -73,21 +77,24 @@
         touchLeft: document.getElementById('touch-left'),
         touchRight: document.getElementById('touch-right'),
         touchJump: document.getElementById('touch-jump'),
-        touchFreeze: document.getElementById('touch-freeze')
+        touchPulse: document.getElementById('touch-pulse'),
+        touchInteract: document.getElementById('touch-interact')
       };
 
       this.sound = new SoundEngine();
       this.particles = new ParticleSystem();
 
       this.state = STATES.TITLE;
-      this.sectorIndex = 0;
+      this.levelIndex = 0;
       this.score = 0;
-      this.bridgesFused = 0;
+      this.totalCoresCollected = 0;
+      this.pulseMode = 'cryo'; // 'cryo' | 'warm'
       this.cameraX = 0;
       this.timeSec = 0;
       this.lastFrameTime = 0;
       this.rafId = null;
       this.dpr = 1;
+      this._lastRenderedIntegrity = -1;
 
       this.input = {
         left: false,
@@ -101,7 +108,6 @@
 
       this.world = null;
       this.player = null;
-      this._lastRenderedIntegrity = -1;
     }
 
     init() {
@@ -155,6 +161,16 @@
         this.startNewExpedition();
       });
 
+      this.ui.btnModeCryo.addEventListener('click', () => this._setPulseMode('cryo'));
+      this.ui.btnModeWarm.addEventListener('click', () => this._setPulseMode('warm'));
+
+      this.ui.btnResetLevel.addEventListener('click', () => {
+        if (this.state === STATES.PLAYING) {
+          this.sound.playClick();
+          this._loadLevel(this.levelIndex, false);
+        }
+      });
+
       this.ui.btnMute.addEventListener('click', () => {
         const muted = this.sound.toggleMute();
         this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
@@ -174,9 +190,10 @@
         }
       });
 
-      this.ui.btnRestart.addEventListener('click', () => {
+      this.ui.btnPauseReset.addEventListener('click', () => {
         this.sound.playClick();
-        this.startNewExpedition();
+        this._loadLevel(this.levelIndex, false);
+        this._setState(STATES.PLAYING);
       });
 
       this.ui.btnPauseTitle.addEventListener('click', () => {
@@ -185,10 +202,10 @@
         this._setState(STATES.TITLE);
       });
 
-      this.ui.btnNextSector.addEventListener('click', () => {
+      this.ui.btnNextLevel.addEventListener('click', () => {
         this.sound.playClick();
-        this.sectorIndex += 1;
-        this._loadSector(this.sectorIndex, false);
+        this.levelIndex += 1;
+        this._loadLevel(this.levelIndex, false);
         this._setState(STATES.PLAYING);
       });
 
@@ -222,20 +239,18 @@
           }
         }
 
-        if (e.code === 'KeyE' || e.code === 'KeyF') {
-          if (this.state === STATES.PLAYING) {
-            this._triggerCryoFuse();
-          }
+        if (this.state === STATES.PLAYING) {
+          if (e.code === 'KeyE') this._interactWithKiln();
+          if (e.code === 'KeyC' || e.code === 'Digit1') this._firePulse('cryo');
+          if (e.code === 'KeyV' || e.code === 'Digit2') this._firePulse('warm');
+          if (e.code === 'KeyQ') this._setPulseMode(this.pulseMode === 'cryo' ? 'warm' : 'cryo');
+          if (e.code === 'KeyR') this._loadLevel(this.levelIndex, false);
         }
 
         if (e.code === 'Escape' || e.code === 'KeyP') {
-          if (this.state === STATES.PLAYING) {
-            this._setState(STATES.PAUSED);
-          } else if (this.state === STATES.PAUSED) {
-            this._setState(STATES.PLAYING);
-          } else if (this.state === STATES.INSTRUCTIONS) {
-            this._setState(STATES.TITLE);
-          }
+          if (this.state === STATES.PLAYING) this._setState(STATES.PAUSED);
+          else if (this.state === STATES.PAUSED) this._setState(STATES.PLAYING);
+          else if (this.state === STATES.INSTRUCTIONS) this._setState(STATES.TITLE);
         }
       });
 
@@ -255,13 +270,17 @@
       });
 
       this.canvas.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || this.state !== STATES.PLAYING) return;
+        if (this.state !== STATES.PLAYING) return;
         this._updatePointerCoords(e.clientX, e.clientY);
         this.input.pointerActive = true;
-        this._triggerCryoFuse();
+        if (e.button === 0) this._firePulse(this.pulseMode);
+        else if (e.button === 2) this._firePulse('warm');
       });
 
-      // Touch buttons for tablet / mobile playability
+      this.canvas.addEventListener('contextmenu', (e) => {
+        if (this.state === STATES.PLAYING) e.preventDefault();
+      });
+
       const bindHold = (el, key) => {
         const down = (e) => {
           e.preventDefault();
@@ -283,9 +302,14 @@
         if (this.state === STATES.PLAYING) this.player.queueJump();
       }, { passive: false });
 
-      this.ui.touchFreeze.addEventListener('touchstart', (e) => {
+      this.ui.touchPulse.addEventListener('touchstart', (e) => {
         e.preventDefault();
-        if (this.state === STATES.PLAYING) this._triggerCryoFuse();
+        if (this.state === STATES.PLAYING) this._firePulse(this.pulseMode);
+      }, { passive: false });
+
+      this.ui.touchInteract.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (this.state === STATES.PLAYING) this._interactWithKiln();
       }, { passive: false });
     }
 
@@ -300,41 +324,68 @@
       this.input.pointerWorldY = this.input.pointerScreenY;
     }
 
+    _setPulseMode(mode) {
+      this.pulseMode = mode;
+      this.ui.btnModeCryo.classList.toggle('active', mode === 'cryo');
+      this.ui.btnModeWarm.classList.toggle('active', mode === 'warm');
+    }
+
     _loadPreviewWorld() {
-      this.sectorIndex = 0;
+      this.levelIndex = 0;
       this.world = new GlacierWorld(0);
-      this.player = new Explorer(140, CONFIG.GROUND_Y - CONFIG.PLAYER.HEIGHT);
+      const sp = this.world.level.spawn;
+      this.player = new Explorer(sp.x, sp.y, 3, 1);
       this.cameraX = 0;
       this.particles = new ParticleSystem();
     }
 
     startNewExpedition() {
       this.sound.unlock();
-      this.sectorIndex = 0;
+      this.levelIndex = 0;
       this.score = 0;
-      this.bridgesFused = 0;
-      this._loadSector(0, true);
+      this.totalCoresCollected = 0;
+      this._setPulseMode('cryo');
+      this._loadLevel(0, true);
       this._setState(STATES.PLAYING);
     }
 
-    _loadSector(index, resetIntegrity) {
+    _loadLevel(index, resetIntegrity) {
       const prevIntegrity = this.player ? this.player.integrity : CONFIG.PLAYER.MAX_INTEGRITY;
       this.world = new GlacierWorld(index);
-      this.player = new Explorer(120, CONFIG.GROUND_Y - CONFIG.PLAYER.HEIGHT);
-      this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : prevIntegrity;
+      const lvl = this.world.level;
+      this.player = new Explorer(
+        lvl.spawn.x,
+        lvl.spawn.y,
+        lvl.startCryoCharges,
+        lvl.startWarmCharges
+      );
+      this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : Math.max(1, prevIntegrity);
       this.cameraX = 0;
       this.particles = new ParticleSystem();
+      this._lastRenderedIntegrity = -1;
       this.input.left = false;
       this.input.right = false;
       this._syncHUD();
     }
 
-    _triggerCryoFuse() {
+    _firePulse(mode) {
       if (!this.player || !this.world) return;
-      if (this.player.fireCryoPulse(this.world, this.sound, this.particles)) {
-        this.bridgesFused += 1;
-        this.score += 25;
+      if (this.player.applyThermalPulse(mode, this.world, this.sound, this.particles)) {
+        this.score += 15;
+        this._syncHUD();
       }
+    }
+
+    _interactWithKiln() {
+      if (!this.world || !this.player) return;
+      const nearby = this.world.kilns.find((k) => k.nearPlayer);
+      if (!nearby) return;
+
+      this.world.toggleKiln(nearby);
+      this.player.warmCharges = Math.max(this.player.warmCharges, this.world.level.startWarmCharges);
+      this.sound.playCryoPulse();
+      this.particles.spawnIceShards(nearby.x, nearby.y - 36, 12, '#ffba66');
+      this._syncHUD();
     }
 
     _handleExit() {
@@ -342,7 +393,7 @@
       try {
         window.close();
       } catch (_) {
-        // Browsers restrict closing tabs not opened by script; exit overlay handles this cleanly
+        // Browser tabs not opened via script remain open with Exit screen
       }
     }
 
@@ -352,7 +403,7 @@
       this.ui.titleScreen.classList.toggle('hidden', nextState !== STATES.TITLE);
       this.ui.instructionsScreen.classList.toggle('hidden', nextState !== STATES.INSTRUCTIONS);
       this.ui.pauseScreen.classList.toggle('hidden', nextState !== STATES.PAUSED);
-      this.ui.sectorScreen.classList.toggle('hidden', nextState !== STATES.SECTOR_CLEAR);
+      this.ui.levelScreen.classList.toggle('hidden', nextState !== STATES.LEVEL_CLEAR);
       this.ui.endScreen.classList.toggle('hidden', nextState !== STATES.GAMEOVER && nextState !== STATES.VICTORY);
       this.ui.exitScreen.classList.toggle('hidden', nextState !== STATES.EXITED);
 
@@ -381,10 +432,9 @@
     _update(dt) {
       if (!this.world || !this.player) return;
 
-      // Keep animated alpine snow & beacon drifting on Title / Instructions
       if (this.state === STATES.TITLE || this.state === STATES.INSTRUCTIONS) {
-        this.cameraX = (this.timeSec * 36) % 900;
-        this.world.update(dt, this.cameraX + 300);
+        this.cameraX = (this.timeSec * 28) % Math.max(1, this.world.worldEndX - CONFIG.VIRTUAL_WIDTH);
+        this.world.update(dt, -999, -999);
         return;
       }
 
@@ -395,69 +445,57 @@
         this.input.pointerWorldY = this.input.pointerScreenY;
       }
 
-      this.world.update(dt, this.player.x + this.player.w * 0.5);
+      this.world.update(
+        dt,
+        this.player.x + this.player.w * 0.5,
+        this.player.y + this.player.h * 0.5
+      );
       this.player.update(dt, this.input, this.world, this.sound, this.particles);
       this.particles.update(dt);
 
-      // Camera smoothly tracks explorer
+      const maxCam = Math.max(0, this.world.worldEndX - CONFIG.VIRTUAL_WIDTH);
       const targetCamX = Math.max(
         0,
-        Math.min(this.world.worldEndX - CONFIG.VIRTUAL_WIDTH, this.player.x - CONFIG.VIRTUAL_WIDTH * 0.34)
+        Math.min(maxCam, this.player.x - CONFIG.VIRTUAL_WIDTH * 0.34)
       );
       this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 7.5);
 
-      this._checkPickups();
-      this._checkHazards();
+      this._checkCoresAndPickups();
+      this._checkCrevasseFall();
       this._checkGoal();
       this._syncHUD();
     }
 
-    _checkPickups() {
+    _checkCoresAndPickups() {
       const px = this.player.x + this.player.w * 0.5;
       const py = this.player.y + this.player.h * 0.5;
 
-      for (const item of this.world.pickups) {
-        if (item.collected) continue;
-        if (Math.hypot(item.x - px, item.y - py) < 34) {
-          item.collected = true;
-          if (item.type === 'cryo') {
-            this.player.cryo = Math.min(CONFIG.PLAYER.MAX_CRYO, this.player.cryo + 36);
-            this.score += 40;
-            this.sound.playPickup(true);
-            this.particles.spawnIceShards(item.x, item.y, 10, '#6ef3ff');
-          } else {
-            this.score += 100;
-            this.sound.playPickup(false);
-            this.particles.spawnIceShards(item.x, item.y, 10, '#ffffff');
-          }
+      for (const c of this.world.cores) {
+        if (c.collected) continue;
+        if (Math.hypot(c.x - px, c.y - py) < 38) {
+          c.collected = true;
+          this.totalCoresCollected += 1;
+          this.score += 150;
+          this.sound.playPickup(false);
+          this.particles.spawnIceShards(c.x, c.y, 14, '#8ef9ff');
+        }
+      }
+
+      for (const p of this.world.pickups) {
+        if (p.collected) continue;
+        if (Math.hypot(p.x - px, p.y - py) < 34) {
+          p.collected = true;
+          this.player.cryoCharges += 1;
+          this.score += 40;
+          this.sound.playPickup(true);
+          this.particles.spawnIceShards(p.x, p.y, 10, '#7cf3ff');
         }
       }
     }
 
-    _checkHazards() {
-      // Falling into a crevasse
-      if (this.player.y > CONFIG.CREVASSE_DEATH_Y) {
-        this._damagePlayer(true);
-        return;
-      }
+    _checkCrevasseFall() {
+      if (this.player.y <= CONFIG.CREVASSE_DEATH_Y) return;
 
-      // Falling icicles
-      if (this.player.invulnTimer <= 0) {
-        for (const ic of this.world.icicles) {
-          if (ic.state !== 'falling') continue;
-          const hitX = ic.x >= this.player.x - 6 && ic.x <= this.player.x + this.player.w + 6;
-          const hitY = ic.y + 42 >= this.player.y && ic.y <= this.player.y + this.player.h;
-          if (hitX && hitY) {
-            ic.state = 'shattered';
-            this.particles.spawnIceShards(ic.x, ic.y + 20, 12);
-            this._damagePlayer(false);
-            break;
-          }
-        }
-      }
-    }
-
-    _damagePlayer(respawnToLedge) {
       this.player.integrity -= 1;
       this.sound.playDamage();
 
@@ -467,29 +505,26 @@
       }
 
       this.player.invulnTimer = CONFIG.PLAYER.INVULN_DURATION;
-      if (respawnToLedge) {
-        this.player.x = this.player.lastSafeX;
-        this.player.y = this.player.lastSafeY - 8;
-        this.player.vx = 0;
-        this.player.vy = 0;
-      }
+      this.player.x = this.player.lastSafeX;
+      this.player.y = this.player.lastSafeY - 8;
+      this.player.vx = 0;
+      this.player.vy = 0;
     }
 
     _checkGoal() {
-      const beacon = this.world.beacon;
-      if (!beacon || beacon.reached) return;
+      const b = this.world.beacon;
+      if (!b.unlocked) return;
 
       const px = this.player.x + this.player.w * 0.5;
-      if (Math.abs(px - beacon.x) < 48 && Math.abs(this.player.y + this.player.h - beacon.y) < 90) {
-        beacon.reached = true;
-        this.score += 350 + this.sectorIndex * 150;
+      if (Math.abs(px - b.x) < 46 && Math.abs(this.player.y + this.player.h - b.y) < 90) {
+        this.score += 300 + this.levelIndex * 100;
         this.sound.playSectorClear();
 
-        if (this.sectorIndex < CONFIG.SECTORS.length - 1) {
-          this.ui.sectorClearTitle.textContent = `${this.world.sector.name} Complete`;
-          this.ui.sectorClearStats.textContent =
-            `Telemetry uploaded. Current Score: ${this.score} • Bridges Cryo-Fused: ${this.bridgesFused}.`;
-          this._setState(STATES.SECTOR_CLEAR);
+        if (this.levelIndex < LEVELS.length - 1) {
+          this.ui.levelClearTitle.textContent = `${this.world.level.name} Cleared`;
+          this.ui.levelClearStats.textContent =
+            `${this.world.level.subtitle} Score: ${this.score}`;
+          this._setState(STATES.LEVEL_CLEAR);
         } else {
           this._showEndScreen(true);
         }
@@ -497,32 +532,27 @@
     }
 
     _showEndScreen(victory) {
-      this.ui.endBadge.textContent = victory ? 'ALL SECTORS SURVEYED' : 'SIGNAL LOST';
-      this.ui.endTitle.textContent = victory ? 'Expedition Complete!' : 'Lost in the Crevasse';
+      this.ui.endBadge.textContent = victory ? 'ALL 5 LEVELS COMPLETE' : 'SIGNAL LOST';
+      this.ui.endTitle.textContent = victory ? 'Summit Array Stabilized!' : 'Lost in the Crevasse';
       this.ui.endSummary.textContent = victory
-        ? 'You mapped every crevasse snow bridge and reached the Summit Research Beacon.'
-        : 'The glacial abyss claimed your expedition. Calibrate your pyrometer and try again.';
+        ? 'You balanced every Kiln Station, stabilized the ice bridges, and harvested all Fragile Glowing Cores.'
+        : 'The glacial abyss claimed your expedition. Press Play Again or reset earlier next time.';
       this.ui.endScore.textContent = String(this.score);
-      this.ui.endFused.textContent = String(this.bridgesFused);
-      this.ui.endSectors.textContent = `${victory ? CONFIG.SECTORS.length : this.sectorIndex + 1} / ${CONFIG.SECTORS.length}`;
+      this.ui.endCores.textContent = String(this.totalCoresCollected);
+      this.ui.endLevels.textContent = `${victory ? LEVELS.length : this.levelIndex} / ${LEVELS.length}`;
       this._setState(victory ? STATES.VICTORY : STATES.GAMEOVER);
     }
 
     _syncHUD() {
-      this.ui.hudSector.textContent = this.world.sector.name;
+      this.ui.hudLevel.textContent = this.world.level.name;
       this.ui.hudScore.textContent = String(this.score);
 
-      const progressPct = Math.max(
-        0,
-        Math.min(100, Math.round((this.player.x / Math.max(1, this.world.beacon.x)) * 100))
-      );
-      this.ui.hudProgress.textContent = `${progressPct}%`;
+      const collectedInLevel = this.world.cores.filter((c) => c.collected).length;
+      this.ui.hudCores.textContent = `${collectedInLevel} / ${this.world.cores.length}`;
 
-      const cryoPct = Math.round(this.player.cryo);
-      this.ui.hudCryoFill.style.width = `${cryoPct}%`;
-      this.ui.hudCryoPct.textContent = `${cryoPct}%`;
+      this.ui.hudCryoCount.textContent = String(this.player.cryoCharges);
+      this.ui.hudWarmCount.textContent = String(this.player.warmCharges);
 
-      // Integrity pips (update DOM only when changed)
       if (this._lastRenderedIntegrity !== this.player.integrity) {
         this._lastRenderedIntegrity = this.player.integrity;
         this.ui.hudIntegrity.innerHTML = '';
@@ -533,9 +563,8 @@
         }
       }
 
-      // Pyrometer telemetry pill
       const r = this.player.pyrometerReading;
-      this.ui.pyroTemp.textContent = `${r.tempC.toFixed(1)}°C`;
+      this.ui.pyroTemp.textContent = `${Math.round(r.tempC)}°C`;
       this.ui.pyroLabel.textContent = r.label;
       this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
 

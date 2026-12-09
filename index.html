@@ -15,18 +15,15 @@
       <header id="hud" class="hud hidden" aria-live="polite">
         <div class="hud-group hud-left">
           <div class="hud-card">
-            <span id="hud-sector" class="hud-sector">Sector I: Windward Moraine</span>
+            <span id="hud-level" class="hud-sector">Level 1: Moraine Threshold</span>
             <div class="hud-stats-row">
               <div class="integrity-wrap" title="Suit Integrity">
                 <span class="hud-label">SUIT</span>
                 <div id="hud-integrity" class="integrity-pips"></div>
               </div>
-              <div class="cryo-wrap" title="Cryo-Cell Charge">
-                <span class="hud-label">CRYO</span>
-                <div class="cryo-bar-track">
-                  <div id="hud-cryo-fill" class="cryo-bar-fill"></div>
-                </div>
-                <span id="hud-cryo-pct" class="hud-mono">100%</span>
+              <div class="cores-wrap" title="Fragile Glowing Cores Collected">
+                <span class="hud-label">CORES</span>
+                <span id="hud-cores" class="hud-mono">0 / 2</span>
               </div>
             </div>
           </div>
@@ -35,10 +32,18 @@
         <div class="hud-group hud-center">
           <div id="pyrometer-pill" class="pyrometer-pill status-safe">
             <span class="pyro-dot"></span>
-            <span id="pyro-temp" class="pyro-temp">-18.4°C</span>
+            <span id="pyro-temp" class="pyro-temp">-14°C</span>
             <span id="pyro-label" class="pyro-label">SOLID GLACIER ICE</span>
           </div>
-          <div id="wind-alert" class="wind-alert hidden">GALE GUST — BRACE</div>
+          <div class="tool-switcher" role="group" aria-label="Pyrometer Pulse Mode">
+            <button id="btn-mode-cryo" class="tool-btn active" type="button" title="Cryo-Cool -12°C (C / Left Click)">
+              ❄ CRYO <span id="hud-cryo-count" class="hud-mono">3</span>
+            </button>
+            <button id="btn-mode-warm" class="tool-btn" type="button" title="Kiln-Warm +12°C (V / Right Click)">
+              🔥 WARM <span id="hud-warm-count" class="hud-mono">1</span>
+            </button>
+          </div>
+          <div id="wind-alert" class="wind-alert hidden">ALPINE GALE — BRACE</div>
         </div>
 
         <div class="hud-group hud-right">
@@ -47,24 +52,22 @@
               <span class="hud-label">SCORE</span>
               <span id="hud-score" class="hud-mono">0</span>
             </div>
-            <div class="score-line">
-              <span class="hud-label">DIST</span>
-              <span id="hud-progress" class="hud-mono">0%</span>
-            </div>
           </div>
+          <button id="btn-reset-level" class="icon-btn" type="button" title="Reset Level (R)" aria-label="Reset Level">↺</button>
           <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
           <button id="btn-pause" class="icon-btn" type="button" title="Pause Game (Esc)" aria-label="Pause Game">⏸</button>
         </div>
       </header>
 
-      <!-- Touch / Pointer Quick Controls (visible on touch / compact screens) -->
+      <!-- Touch / Pointer Quick Controls -->
       <div id="touch-controls" class="touch-controls hidden">
         <div class="touch-cluster">
           <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
           <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
         </div>
         <div class="touch-cluster">
-          <button id="touch-freeze" class="touch-btn touch-cryo" type="button" aria-label="Cryo-Fuse Bridge">❄ FUSE</button>
+          <button id="touch-interact" class="touch-btn" type="button" aria-label="Toggle Kiln">⚙ KILN</button>
+          <button id="touch-pulse" class="touch-btn touch-cryo" type="button" aria-label="Fire Thermal Pulse">❄ PULSE</button>
           <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲ JUMP</button>
         </div>
       </div>
@@ -72,14 +75,15 @@
       <!-- Title Screen -->
       <section id="title-screen" class="overlay-screen">
         <div class="frost-panel title-panel">
-          <div class="ice-badge">ALPINE GLACIOLOGY EXPEDITION</div>
+          <div class="ice-badge">5-LEVEL ALPINE LOGIC PUZZLE</div>
           <h1 class="game-title">
             <span class="title-top">CREVASSE BRIDGE</span>
             <span class="title-accent">PYROMETER</span>
           </h1>
           <p class="game-subtitle">
-            Sweep your thermal pyrometer across the alpine icefield to expose hidden snow bridges,
-            cryo-fuse unstable spans, and reach every glacial research beacon.
+            Balance Kiln Stations and Pyrometer pulses across five alpine icefield levels.
+            Temper unstable ice bridges to -18°C..-6°C, harvest every Fragile Glowing Core,
+            and unlock each Outpost Beacon.
           </p>
 
           <div class="menu-actions">
@@ -89,13 +93,15 @@
           </div>
 
           <div class="title-footer">
-            <span>A / D or Arrows: Move</span>
+            <span>A / D: Move</span>
             <span>•</span>
             <span>Space / W: Jump</span>
             <span>•</span>
-            <span>Mouse: Aim Pyrometer</span>
+            <span>E: Toggle Kiln</span>
             <span>•</span>
-            <span>E / Click: Cryo-Fuse</span>
+            <span>Click / C / V: Cryo / Warm</span>
+            <span>•</span>
+            <span>R: Reset Level</span>
           </div>
         </div>
       </section>
@@ -103,29 +109,29 @@
       <!-- Instructions Modal -->
       <section id="instructions-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
         <div class="frost-panel instructions-panel">
-          <div class="ice-badge">FIELD MANUAL</div>
-          <h2 class="panel-heading">Expedition Instructions</h2>
+          <div class="ice-badge">EXPEDITION FIELD MANUAL</div>
+          <h2 class="panel-heading">Puzzle Rules &amp; Controls</h2>
 
           <div class="instructions-grid">
             <article class="info-card">
-              <h3>1. Traverse &amp; Leap</h3>
-              <p>Use <strong>A / D</strong> or <strong>Left / Right Arrow</strong> to move across the glacier. Press <strong>W</strong>, <strong>Up Arrow</strong>, or <strong>Space</strong> to jump over open crevasses and dodge falling icicles.</p>
+              <h3>1. Temper Every Ice Bridge</h3>
+              <p>Each Crevasse-Bridge Pyrometer Assembly monitors bridge temperature. Bridges are safe to cross only between <strong>-18°C and -6°C</strong>. Melting or brittle bridges fracture underfoot!</p>
             </article>
             <article class="info-card">
-              <h3>2. Thermal Pyrometer Scan</h3>
-              <p>Aim with your <strong>Mouse</strong> (or sweep automatically ahead). Hidden snow bridges disguise themselves as solid ice until your pyrometer beam reveals their warmer thermal signature.</p>
+              <h3>2. Kiln Stations &amp; Conduits</h3>
+              <p>Stand beside a <strong>Kiln Station</strong> and press <strong>E</strong> to toggle its wired thermal conduits across linked bridges and recharge your Warm pulses.</p>
             </article>
             <article class="info-card">
-              <h3>3. Cryo-Fuse Unstable Spans</h3>
-              <p>Press <strong>E</strong>, <strong>F</strong>, or <strong>Left Click</strong> to fire a Cryo-Pulse onto a scanned bridge. Freezing turns fragile snow into crystalline ice for <strong>8.5 seconds</strong>.</p>
+              <h3>3. Handheld Pyrometer Pulses</h3>
+              <p>Aim with your <strong>Mouse</strong> and press <strong>Left Click</strong> (or <strong>C / V</strong>) to fire Cryo-Cool (<strong>-12°C</strong>) or Kiln-Warm (<strong>+12°C</strong>) pulses. Switch modes in the top HUD or press <strong>Q</strong>.</p>
             </article>
             <article class="info-card">
-              <h3>4. Thermal Readout Guide</h3>
+              <h3>4. Fragile Cores &amp; Thermal Zones</h3>
               <ul class="thermal-legend">
-                <li><span class="swatch swatch-safe"></span><strong>-18°C</strong> Solid Glacier Ice (Safe)</li>
-                <li><span class="swatch swatch-warn"></span><strong>-2°C</strong> Unstable Bridge (Cracks underfoot)</li>
-                <li><span class="swatch swatch-crit"></span><strong>-1°C</strong> Critical Fracture (Collapses fast)</li>
-                <li><span class="swatch swatch-frozen"></span><strong>-20°C</strong> Cryo-Fused Bridge (Reinforced)</li>
+                <li><span class="swatch swatch-solid"></span><strong>-18°C to -6°C</strong> Tempered Solid (Safe)</li>
+                <li><span class="swatch swatch-melt"></span><strong>Above -6°C</strong> Melting Slush (Use Cryo ❄)</li>
+                <li><span class="swatch swatch-brittle"></span><strong>Below -18°C</strong> Cryo-Brittle (Use Warm 🔥)</li>
+                <li><span class="swatch swatch-core"></span><strong>Collect all Fragile Cores</strong> to unlock the Beacon</li>
               </ul>
             </article>
           </div>
@@ -144,20 +150,20 @@
           <h2 class="panel-heading">Thermal Link Standby</h2>
           <div class="menu-actions">
             <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
-            <button id="btn-restart" class="btn btn-secondary" type="button">Restart Expedition</button>
+            <button id="btn-pause-reset" class="btn btn-secondary" type="button">Reset Current Level</button>
             <button id="btn-pause-title" class="btn btn-ghost" type="button">Title Screen</button>
           </div>
         </div>
       </section>
 
-      <!-- Sector Clear Banner -->
-      <section id="sector-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+      <!-- Level Clear Overlay -->
+      <section id="level-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
         <div class="frost-panel compact-panel">
-          <div class="ice-badge">OUTPOST BEACON REACHED</div>
-          <h2 id="sector-clear-title" class="panel-heading">Sector Cleared</h2>
-          <p id="sector-clear-stats" class="game-subtitle"></p>
+          <div class="ice-badge">OUTPOST BEACON UNLOCKED</div>
+          <h2 id="level-clear-title" class="panel-heading">Level Cleared</h2>
+          <p id="level-clear-stats" class="game-subtitle"></p>
           <div class="menu-actions">
-            <button id="btn-next-sector" class="btn btn-primary" type="button">Advance to Next Sector</button>
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
           </div>
         </div>
       </section>
@@ -165,8 +171,8 @@
       <!-- Game Over / Victory Overlay -->
       <section id="end-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
         <div class="frost-panel compact-panel">
-          <div id="end-badge" class="ice-badge">EXPEDITION ENDED</div>
-          <h2 id="end-title" class="panel-heading">Lost in the Crevasse</h2>
+          <div id="end-badge" class="ice-badge">EXPEDITION COMPLETE</div>
+          <h2 id="end-title" class="panel-heading">Summit Array Stabilized</h2>
           <p id="end-summary" class="game-subtitle"></p>
           <div class="end-metrics">
             <div class="metric-box">
@@ -174,12 +180,12 @@
               <span id="end-score" class="metric-value">0</span>
             </div>
             <div class="metric-box">
-              <span class="metric-label">BRIDGES FUSED</span>
-              <span id="end-fused" class="metric-value">0</span>
+              <span class="metric-label">CORES HARVESTED</span>
+              <span id="end-cores" class="metric-value">0</span>
             </div>
             <div class="metric-box">
-              <span class="metric-label">SECTORS</span>
-              <span id="end-sectors" class="metric-value">1 / 3</span>
+              <span class="metric-label">LEVELS CLEARED</span>
+              <span id="end-levels" class="metric-value">5 / 5</span>
             </div>
           </div>
           <div class="menu-actions">
@@ -195,7 +201,7 @@
           <div class="ice-badge">PYROMETER POWERED DOWN</div>
           <h2 class="panel-heading">Expedition Exited</h2>
           <p class="game-subtitle">
-            All telemetry channels are closed. You can safely close this browser tab or relaunch the expedition below.
+            All telemetry channels are closed. You can safely close this browser tab or return to the title screen.
           </p>
           <div class="menu-actions">
             <button id="btn-relaunch" class="btn btn-primary" type="button">Return to Title Screen</button>
@@ -207,6 +213,7 @@
 
   <script defer src="src/config.js"></script>
   <script defer src="src/audio.js"></script>
+  <script defer src="src/levels.js"></script>
   <script defer src="src/world.js"></script>
   <script defer src="src/entities.js"></script>
   <script defer src="game.js"></script>
