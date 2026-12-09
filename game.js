@@ -1,0 +1,591 @@
+/**
+ * Crevasse Bridge Pyrometer - Main Initialization System, State Machine,
+ * Responsive Canvas Controller, and Game Loop.
+ */
+(function (global) {
+  'use strict';
+
+  const { CONFIG, SoundEngine, GlacierWorld, Explorer, ParticleSystem } = global.CBP;
+
+  const STATES = {
+    TITLE: 'TITLE',
+    INSTRUCTIONS: 'INSTRUCTIONS',
+    PLAYING: 'PLAYING',
+    PAUSED: 'PAUSED',
+    SECTOR_CLEAR: 'SECTOR_CLEAR',
+    GAMEOVER: 'GAMEOVER',
+    VICTORY: 'VICTORY',
+    EXITED: 'EXITED'
+  };
+
+  class CrevasseBridgeGame {
+    constructor() {
+      this.stageEl = document.getElementById('game-stage');
+      this.canvas = document.getElementById('game-canvas');
+      this.ctx = this.canvas.getContext('2d');
+
+      this.ui = {
+        hud: document.getElementById('hud'),
+        hudSector: document.getElementById('hud-sector'),
+        hudIntegrity: document.getElementById('hud-integrity'),
+        hudCryoFill: document.getElementById('hud-cryo-fill'),
+        hudCryoPct: document.getElementById('hud-cryo-pct'),
+        pyroPill: document.getElementById('pyrometer-pill'),
+        pyroTemp: document.getElementById('pyro-temp'),
+        pyroLabel: document.getElementById('pyro-label'),
+        windAlert: document.getElementById('wind-alert'),
+        hudScore: document.getElementById('hud-score'),
+        hudProgress: document.getElementById('hud-progress'),
+        touchControls: document.getElementById('touch-controls'),
+
+        titleScreen: document.getElementById('title-screen'),
+        instructionsScreen: document.getElementById('instructions-screen'),
+        pauseScreen: document.getElementById('pause-screen'),
+        sectorScreen: document.getElementById('sector-screen'),
+        endScreen: document.getElementById('end-screen'),
+        exitScreen: document.getElementById('exit-screen'),
+
+        sectorClearTitle: document.getElementById('sector-clear-title'),
+        sectorClearStats: document.getElementById('sector-clear-stats'),
+
+        endBadge: document.getElementById('end-badge'),
+        endTitle: document.getElementById('end-title'),
+        endSummary: document.getElementById('end-summary'),
+        endScore: document.getElementById('end-score'),
+        endFused: document.getElementById('end-fused'),
+        endSectors: document.getElementById('end-sectors'),
+
+        btnPlay: document.getElementById('btn-play'),
+        btnInstructions: document.getElementById('btn-instructions'),
+        btnExit: document.getElementById('btn-exit'),
+        btnBackTitle: document.getElementById('btn-back-title'),
+        btnInstructionsPlay: document.getElementById('btn-instructions-play'),
+        btnMute: document.getElementById('btn-mute'),
+        btnPause: document.getElementById('btn-pause'),
+        btnResume: document.getElementById('btn-resume'),
+        btnRestart: document.getElementById('btn-restart'),
+        btnPauseTitle: document.getElementById('btn-pause-title'),
+        btnNextSector: document.getElementById('btn-next-sector'),
+        btnPlayAgain: document.getElementById('btn-play-again'),
+        btnEndTitle: document.getElementById('btn-end-title'),
+        btnRelaunch: document.getElementById('btn-relaunch'),
+
+        touchLeft: document.getElementById('touch-left'),
+        touchRight: document.getElementById('touch-right'),
+        touchJump: document.getElementById('touch-jump'),
+        touchFreeze: document.getElementById('touch-freeze')
+      };
+
+      this.sound = new SoundEngine();
+      this.particles = new ParticleSystem();
+
+      this.state = STATES.TITLE;
+      this.sectorIndex = 0;
+      this.score = 0;
+      this.bridgesFused = 0;
+      this.cameraX = 0;
+      this.timeSec = 0;
+      this.lastFrameTime = 0;
+      this.rafId = null;
+      this.dpr = 1;
+
+      this.input = {
+        left: false,
+        right: false,
+        pointerActive: false,
+        pointerWorldX: 300,
+        pointerWorldY: 450,
+        pointerScreenX: 0,
+        pointerScreenY: 0
+      };
+
+      this.world = null;
+      this.player = null;
+      this._lastRenderedIntegrity = -1;
+    }
+
+    init() {
+      this._setupResponsiveCanvas();
+      this._bindUIEvents();
+      this._bindInputEvents();
+      this._loadPreviewWorld();
+      this._setState(STATES.TITLE);
+      this._startLoop();
+    }
+
+    _setupResponsiveCanvas() {
+      const resizeCanvas = () => {
+        const rect = this.stageEl.getBoundingClientRect();
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.max(1, Math.round(rect.width * this.dpr));
+        this.canvas.height = Math.max(1, Math.round(rect.height * this.dpr));
+      };
+
+      resizeCanvas();
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(resizeCanvas);
+        observer.observe(this.stageEl);
+      }
+      window.addEventListener('resize', resizeCanvas);
+    }
+
+    _bindUIEvents() {
+      this.ui.btnPlay.addEventListener('click', () => {
+        this.sound.playClick();
+        this.startNewExpedition();
+      });
+
+      this.ui.btnInstructions.addEventListener('click', () => {
+        this.sound.playClick();
+        this._setState(STATES.INSTRUCTIONS);
+      });
+
+      this.ui.btnExit.addEventListener('click', () => {
+        this.sound.playClick();
+        this._handleExit();
+      });
+
+      this.ui.btnBackTitle.addEventListener('click', () => {
+        this.sound.playClick();
+        this._setState(STATES.TITLE);
+      });
+
+      this.ui.btnInstructionsPlay.addEventListener('click', () => {
+        this.sound.playClick();
+        this.startNewExpedition();
+      });
+
+      this.ui.btnMute.addEventListener('click', () => {
+        const muted = this.sound.toggleMute();
+        this.ui.btnMute.textContent = muted ? '🔇' : '🔊';
+      });
+
+      this.ui.btnPause.addEventListener('click', () => {
+        if (this.state === STATES.PLAYING) {
+          this.sound.playClick();
+          this._setState(STATES.PAUSED);
+        }
+      });
+
+      this.ui.btnResume.addEventListener('click', () => {
+        if (this.state === STATES.PAUSED) {
+          this.sound.playClick();
+          this._setState(STATES.PLAYING);
+        }
+      });
+
+      this.ui.btnRestart.addEventListener('click', () => {
+        this.sound.playClick();
+        this.startNewExpedition();
+      });
+
+      this.ui.btnPauseTitle.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadPreviewWorld();
+        this._setState(STATES.TITLE);
+      });
+
+      this.ui.btnNextSector.addEventListener('click', () => {
+        this.sound.playClick();
+        this.sectorIndex += 1;
+        this._loadSector(this.sectorIndex, false);
+        this._setState(STATES.PLAYING);
+      });
+
+      this.ui.btnPlayAgain.addEventListener('click', () => {
+        this.sound.playClick();
+        this.startNewExpedition();
+      });
+
+      this.ui.btnEndTitle.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadPreviewWorld();
+        this._setState(STATES.TITLE);
+      });
+
+      this.ui.btnRelaunch.addEventListener('click', () => {
+        this.sound.playClick();
+        this._loadPreviewWorld();
+        this._setState(STATES.TITLE);
+      });
+    }
+
+    _bindInputEvents() {
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = true;
+
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          if (this.state === STATES.PLAYING) {
+            e.preventDefault();
+            this.player.queueJump();
+          }
+        }
+
+        if (e.code === 'KeyE' || e.code === 'KeyF') {
+          if (this.state === STATES.PLAYING) {
+            this._triggerCryoFuse();
+          }
+        }
+
+        if (e.code === 'Escape' || e.code === 'KeyP') {
+          if (this.state === STATES.PLAYING) {
+            this._setState(STATES.PAUSED);
+          } else if (this.state === STATES.PAUSED) {
+            this._setState(STATES.PLAYING);
+          } else if (this.state === STATES.INSTRUCTIONS) {
+            this._setState(STATES.TITLE);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.input.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') this.input.right = false;
+      });
+
+      window.addEventListener('blur', () => {
+        this.input.left = false;
+        this.input.right = false;
+      });
+
+      this.canvas.addEventListener('mousemove', (e) => {
+        this._updatePointerCoords(e.clientX, e.clientY);
+        this.input.pointerActive = true;
+      });
+
+      this.canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || this.state !== STATES.PLAYING) return;
+        this._updatePointerCoords(e.clientX, e.clientY);
+        this.input.pointerActive = true;
+        this._triggerCryoFuse();
+      });
+
+      // Touch buttons for tablet / mobile playability
+      const bindHold = (el, key) => {
+        const down = (e) => {
+          e.preventDefault();
+          this.input[key] = true;
+        };
+        const up = (e) => {
+          e.preventDefault();
+          this.input[key] = false;
+        };
+        el.addEventListener('touchstart', down, { passive: false });
+        el.addEventListener('touchend', up, { passive: false });
+        el.addEventListener('touchcancel', up, { passive: false });
+      };
+      bindHold(this.ui.touchLeft, 'left');
+      bindHold(this.ui.touchRight, 'right');
+
+      this.ui.touchJump.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (this.state === STATES.PLAYING) this.player.queueJump();
+      }, { passive: false });
+
+      this.ui.touchFreeze.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (this.state === STATES.PLAYING) this._triggerCryoFuse();
+      }, { passive: false });
+    }
+
+    _updatePointerCoords(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const normX = (clientX - rect.left) / rect.width;
+      const normY = (clientY - rect.top) / rect.height;
+      this.input.pointerScreenX = normX * CONFIG.VIRTUAL_WIDTH;
+      this.input.pointerScreenY = normY * CONFIG.VIRTUAL_HEIGHT;
+      this.input.pointerWorldX = this.input.pointerScreenX + this.cameraX;
+      this.input.pointerWorldY = this.input.pointerScreenY;
+    }
+
+    _loadPreviewWorld() {
+      this.sectorIndex = 0;
+      this.world = new GlacierWorld(0);
+      this.player = new Explorer(140, CONFIG.GROUND_Y - CONFIG.PLAYER.HEIGHT);
+      this.cameraX = 0;
+      this.particles = new ParticleSystem();
+    }
+
+    startNewExpedition() {
+      this.sound.unlock();
+      this.sectorIndex = 0;
+      this.score = 0;
+      this.bridgesFused = 0;
+      this._loadSector(0, true);
+      this._setState(STATES.PLAYING);
+    }
+
+    _loadSector(index, resetIntegrity) {
+      const prevIntegrity = this.player ? this.player.integrity : CONFIG.PLAYER.MAX_INTEGRITY;
+      this.world = new GlacierWorld(index);
+      this.player = new Explorer(120, CONFIG.GROUND_Y - CONFIG.PLAYER.HEIGHT);
+      this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : prevIntegrity;
+      this.cameraX = 0;
+      this.particles = new ParticleSystem();
+      this.input.left = false;
+      this.input.right = false;
+      this._syncHUD();
+    }
+
+    _triggerCryoFuse() {
+      if (!this.player || !this.world) return;
+      if (this.player.fireCryoPulse(this.world, this.sound, this.particles)) {
+        this.bridgesFused += 1;
+        this.score += 25;
+      }
+    }
+
+    _handleExit() {
+      this._setState(STATES.EXITED);
+      try {
+        window.close();
+      } catch (_) {
+        // Browsers restrict closing tabs not opened by script; exit overlay handles this cleanly
+      }
+    }
+
+    _setState(nextState) {
+      this.state = nextState;
+
+      this.ui.titleScreen.classList.toggle('hidden', nextState !== STATES.TITLE);
+      this.ui.instructionsScreen.classList.toggle('hidden', nextState !== STATES.INSTRUCTIONS);
+      this.ui.pauseScreen.classList.toggle('hidden', nextState !== STATES.PAUSED);
+      this.ui.sectorScreen.classList.toggle('hidden', nextState !== STATES.SECTOR_CLEAR);
+      this.ui.endScreen.classList.toggle('hidden', nextState !== STATES.GAMEOVER && nextState !== STATES.VICTORY);
+      this.ui.exitScreen.classList.toggle('hidden', nextState !== STATES.EXITED);
+
+      const showHud = nextState === STATES.PLAYING || nextState === STATES.PAUSED;
+      this.ui.hud.classList.toggle('hidden', !showHud);
+
+      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      this.ui.touchControls.classList.toggle('hidden', !(showHud && isTouch));
+    }
+
+    _startLoop() {
+      this.lastFrameTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+        this.lastFrameTime = now;
+        this.timeSec += dt;
+
+        this._update(dt);
+        this._render();
+
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    _update(dt) {
+      if (!this.world || !this.player) return;
+
+      // Keep animated alpine snow & beacon drifting on Title / Instructions
+      if (this.state === STATES.TITLE || this.state === STATES.INSTRUCTIONS) {
+        this.cameraX = (this.timeSec * 36) % 900;
+        this.world.update(dt, this.cameraX + 300);
+        return;
+      }
+
+      if (this.state !== STATES.PLAYING) return;
+
+      if (this.input.pointerActive) {
+        this.input.pointerWorldX = this.input.pointerScreenX + this.cameraX;
+        this.input.pointerWorldY = this.input.pointerScreenY;
+      }
+
+      this.world.update(dt, this.player.x + this.player.w * 0.5);
+      this.player.update(dt, this.input, this.world, this.sound, this.particles);
+      this.particles.update(dt);
+
+      // Camera smoothly tracks explorer
+      const targetCamX = Math.max(
+        0,
+        Math.min(this.world.worldEndX - CONFIG.VIRTUAL_WIDTH, this.player.x - CONFIG.VIRTUAL_WIDTH * 0.34)
+      );
+      this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 7.5);
+
+      this._checkPickups();
+      this._checkHazards();
+      this._checkGoal();
+      this._syncHUD();
+    }
+
+    _checkPickups() {
+      const px = this.player.x + this.player.w * 0.5;
+      const py = this.player.y + this.player.h * 0.5;
+
+      for (const item of this.world.pickups) {
+        if (item.collected) continue;
+        if (Math.hypot(item.x - px, item.y - py) < 34) {
+          item.collected = true;
+          if (item.type === 'cryo') {
+            this.player.cryo = Math.min(CONFIG.PLAYER.MAX_CRYO, this.player.cryo + 36);
+            this.score += 40;
+            this.sound.playPickup(true);
+            this.particles.spawnIceShards(item.x, item.y, 10, '#6ef3ff');
+          } else {
+            this.score += 100;
+            this.sound.playPickup(false);
+            this.particles.spawnIceShards(item.x, item.y, 10, '#ffffff');
+          }
+        }
+      }
+    }
+
+    _checkHazards() {
+      // Falling into a crevasse
+      if (this.player.y > CONFIG.CREVASSE_DEATH_Y) {
+        this._damagePlayer(true);
+        return;
+      }
+
+      // Falling icicles
+      if (this.player.invulnTimer <= 0) {
+        for (const ic of this.world.icicles) {
+          if (ic.state !== 'falling') continue;
+          const hitX = ic.x >= this.player.x - 6 && ic.x <= this.player.x + this.player.w + 6;
+          const hitY = ic.y + 42 >= this.player.y && ic.y <= this.player.y + this.player.h;
+          if (hitX && hitY) {
+            ic.state = 'shattered';
+            this.particles.spawnIceShards(ic.x, ic.y + 20, 12);
+            this._damagePlayer(false);
+            break;
+          }
+        }
+      }
+    }
+
+    _damagePlayer(respawnToLedge) {
+      this.player.integrity -= 1;
+      this.sound.playDamage();
+
+      if (this.player.integrity <= 0) {
+        this._showEndScreen(false);
+        return;
+      }
+
+      this.player.invulnTimer = CONFIG.PLAYER.INVULN_DURATION;
+      if (respawnToLedge) {
+        this.player.x = this.player.lastSafeX;
+        this.player.y = this.player.lastSafeY - 8;
+        this.player.vx = 0;
+        this.player.vy = 0;
+      }
+    }
+
+    _checkGoal() {
+      const beacon = this.world.beacon;
+      if (!beacon || beacon.reached) return;
+
+      const px = this.player.x + this.player.w * 0.5;
+      if (Math.abs(px - beacon.x) < 48 && Math.abs(this.player.y + this.player.h - beacon.y) < 90) {
+        beacon.reached = true;
+        this.score += 350 + this.sectorIndex * 150;
+        this.sound.playSectorClear();
+
+        if (this.sectorIndex < CONFIG.SECTORS.length - 1) {
+          this.ui.sectorClearTitle.textContent = `${this.world.sector.name} Complete`;
+          this.ui.sectorClearStats.textContent =
+            `Telemetry uploaded. Current Score: ${this.score} • Bridges Cryo-Fused: ${this.bridgesFused}.`;
+          this._setState(STATES.SECTOR_CLEAR);
+        } else {
+          this._showEndScreen(true);
+        }
+      }
+    }
+
+    _showEndScreen(victory) {
+      this.ui.endBadge.textContent = victory ? 'ALL SECTORS SURVEYED' : 'SIGNAL LOST';
+      this.ui.endTitle.textContent = victory ? 'Expedition Complete!' : 'Lost in the Crevasse';
+      this.ui.endSummary.textContent = victory
+        ? 'You mapped every crevasse snow bridge and reached the Summit Research Beacon.'
+        : 'The glacial abyss claimed your expedition. Calibrate your pyrometer and try again.';
+      this.ui.endScore.textContent = String(this.score);
+      this.ui.endFused.textContent = String(this.bridgesFused);
+      this.ui.endSectors.textContent = `${victory ? CONFIG.SECTORS.length : this.sectorIndex + 1} / ${CONFIG.SECTORS.length}`;
+      this._setState(victory ? STATES.VICTORY : STATES.GAMEOVER);
+    }
+
+    _syncHUD() {
+      this.ui.hudSector.textContent = this.world.sector.name;
+      this.ui.hudScore.textContent = String(this.score);
+
+      const progressPct = Math.max(
+        0,
+        Math.min(100, Math.round((this.player.x / Math.max(1, this.world.beacon.x)) * 100))
+      );
+      this.ui.hudProgress.textContent = `${progressPct}%`;
+
+      const cryoPct = Math.round(this.player.cryo);
+      this.ui.hudCryoFill.style.width = `${cryoPct}%`;
+      this.ui.hudCryoPct.textContent = `${cryoPct}%`;
+
+      // Integrity pips (update DOM only when changed)
+      if (this._lastRenderedIntegrity !== this.player.integrity) {
+        this._lastRenderedIntegrity = this.player.integrity;
+        this.ui.hudIntegrity.innerHTML = '';
+        for (let i = 0; i < CONFIG.PLAYER.MAX_INTEGRITY; i++) {
+          const pip = document.createElement('span');
+          pip.className = i < this.player.integrity ? 'pip' : 'pip lost';
+          this.ui.hudIntegrity.appendChild(pip);
+        }
+      }
+
+      // Pyrometer telemetry pill
+      const r = this.player.pyrometerReading;
+      this.ui.pyroTemp.textContent = `${r.tempC.toFixed(1)}°C`;
+      this.ui.pyroLabel.textContent = r.label;
+      this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
+
+      this.ui.windAlert.classList.toggle('hidden', !this.world.windActive);
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      const scaleX = this.canvas.width / CONFIG.VIRTUAL_WIDTH;
+      const scaleY = this.canvas.height / CONFIG.VIRTUAL_HEIGHT;
+
+      ctx.save();
+      ctx.scale(scaleX, scaleY);
+
+      this.world.renderBackdrop(ctx, this.cameraX, this.timeSec);
+
+      ctx.save();
+      ctx.translate(-this.cameraX, 0);
+      this.world.renderWorld(ctx, this.cameraX, this.timeSec);
+
+      if (this.state !== STATES.TITLE && this.state !== STATES.INSTRUCTIONS && this.state !== STATES.EXITED) {
+        this.player.render(ctx);
+      }
+      this.particles.render(ctx);
+      ctx.restore();
+
+      this.world.renderSnowOverlay(ctx);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Explicit Game Initialization System
+   */
+  const GameBootstrap = {
+    instance: null,
+    init() {
+      if (this.instance) return this.instance;
+      this.instance = new CrevasseBridgeGame();
+      this.instance.init();
+      return this.instance;
+    }
+  };
+
+  global.CBP = global.CBP || {};
+  global.CBP.GameBootstrap = GameBootstrap;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => GameBootstrap.init());
+  } else {
+    GameBootstrap.init();
+  }
+})(window);

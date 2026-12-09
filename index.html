@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crevasse Bridge Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <section id="game-stage" class="game-stage" aria-label="Crevasse Bridge Pyrometer Game Stage">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Active Gameplay HUD -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-group hud-left">
+          <div class="hud-card">
+            <span id="hud-sector" class="hud-sector">Sector I: Windward Moraine</span>
+            <div class="hud-stats-row">
+              <div class="integrity-wrap" title="Suit Integrity">
+                <span class="hud-label">SUIT</span>
+                <div id="hud-integrity" class="integrity-pips"></div>
+              </div>
+              <div class="cryo-wrap" title="Cryo-Cell Charge">
+                <span class="hud-label">CRYO</span>
+                <div class="cryo-bar-track">
+                  <div id="hud-cryo-fill" class="cryo-bar-fill"></div>
+                </div>
+                <span id="hud-cryo-pct" class="hud-mono">100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group hud-center">
+          <div id="pyrometer-pill" class="pyrometer-pill status-safe">
+            <span class="pyro-dot"></span>
+            <span id="pyro-temp" class="pyro-temp">-18.4°C</span>
+            <span id="pyro-label" class="pyro-label">SOLID GLACIER ICE</span>
+          </div>
+          <div id="wind-alert" class="wind-alert hidden">GALE GUST — BRACE</div>
+        </div>
+
+        <div class="hud-group hud-right">
+          <div class="hud-card hud-score-card">
+            <div class="score-line">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-mono">0</span>
+            </div>
+            <div class="score-line">
+              <span class="hud-label">DIST</span>
+              <span id="hud-progress" class="hud-mono">0%</span>
+            </div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause Game (Esc)" aria-label="Pause Game">⏸</button>
+        </div>
+      </header>
+
+      <!-- Touch / Pointer Quick Controls (visible on touch / compact screens) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="touch-cluster">
+          <button id="touch-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
+          <button id="touch-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
+        </div>
+        <div class="touch-cluster">
+          <button id="touch-freeze" class="touch-btn touch-cryo" type="button" aria-label="Cryo-Fuse Bridge">❄ FUSE</button>
+          <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲ JUMP</button>
+        </div>
+      </div>
+
+      <!-- Title Screen -->
+      <section id="title-screen" class="overlay-screen">
+        <div class="frost-panel title-panel">
+          <div class="ice-badge">ALPINE GLACIOLOGY EXPEDITION</div>
+          <h1 class="game-title">
+            <span class="title-top">CREVASSE BRIDGE</span>
+            <span class="title-accent">PYROMETER</span>
+          </h1>
+          <p class="game-subtitle">
+            Sweep your thermal pyrometer across the alpine icefield to expose hidden snow bridges,
+            cryo-fuse unstable spans, and reach every glacial research beacon.
+          </p>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="btn btn-primary" type="button">Play</button>
+            <button id="btn-instructions" class="btn btn-secondary" type="button">Instructions</button>
+            <button id="btn-exit" class="btn btn-ghost" type="button">Exit</button>
+          </div>
+
+          <div class="title-footer">
+            <span>A / D or Arrows: Move</span>
+            <span>•</span>
+            <span>Space / W: Jump</span>
+            <span>•</span>
+            <span>Mouse: Aim Pyrometer</span>
+            <span>•</span>
+            <span>E / Click: Cryo-Fuse</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section id="instructions-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel instructions-panel">
+          <div class="ice-badge">FIELD MANUAL</div>
+          <h2 class="panel-heading">Expedition Instructions</h2>
+
+          <div class="instructions-grid">
+            <article class="info-card">
+              <h3>1. Traverse &amp; Leap</h3>
+              <p>Use <strong>A / D</strong> or <strong>Left / Right Arrow</strong> to move across the glacier. Press <strong>W</strong>, <strong>Up Arrow</strong>, or <strong>Space</strong> to jump over open crevasses and dodge falling icicles.</p>
+            </article>
+            <article class="info-card">
+              <h3>2. Thermal Pyrometer Scan</h3>
+              <p>Aim with your <strong>Mouse</strong> (or sweep automatically ahead). Hidden snow bridges disguise themselves as solid ice until your pyrometer beam reveals their warmer thermal signature.</p>
+            </article>
+            <article class="info-card">
+              <h3>3. Cryo-Fuse Unstable Spans</h3>
+              <p>Press <strong>E</strong>, <strong>F</strong>, or <strong>Left Click</strong> to fire a Cryo-Pulse onto a scanned bridge. Freezing turns fragile snow into crystalline ice for <strong>8.5 seconds</strong>.</p>
+            </article>
+            <article class="info-card">
+              <h3>4. Thermal Readout Guide</h3>
+              <ul class="thermal-legend">
+                <li><span class="swatch swatch-safe"></span><strong>-18°C</strong> Solid Glacier Ice (Safe)</li>
+                <li><span class="swatch swatch-warn"></span><strong>-2°C</strong> Unstable Bridge (Cracks underfoot)</li>
+                <li><span class="swatch swatch-crit"></span><strong>-1°C</strong> Critical Fracture (Collapses fast)</li>
+                <li><span class="swatch swatch-frozen"></span><strong>-20°C</strong> Cryo-Fused Bridge (Reinforced)</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="panel-actions">
+            <button id="btn-back-title" class="btn btn-secondary" type="button">Back to Title</button>
+            <button id="btn-instructions-play" class="btn btn-primary" type="button">Play Now</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel compact-panel">
+          <div class="ice-badge">EXPEDITION PAUSED</div>
+          <h2 class="panel-heading">Thermal Link Standby</h2>
+          <div class="menu-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-restart" class="btn btn-secondary" type="button">Restart Expedition</button>
+            <button id="btn-pause-title" class="btn btn-ghost" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sector Clear Banner -->
+      <section id="sector-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel compact-panel">
+          <div class="ice-badge">OUTPOST BEACON REACHED</div>
+          <h2 id="sector-clear-title" class="panel-heading">Sector Cleared</h2>
+          <p id="sector-clear-stats" class="game-subtitle"></p>
+          <div class="menu-actions">
+            <button id="btn-next-sector" class="btn btn-primary" type="button">Advance to Next Sector</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over / Victory Overlay -->
+      <section id="end-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel compact-panel">
+          <div id="end-badge" class="ice-badge">EXPEDITION ENDED</div>
+          <h2 id="end-title" class="panel-heading">Lost in the Crevasse</h2>
+          <p id="end-summary" class="game-subtitle"></p>
+          <div class="end-metrics">
+            <div class="metric-box">
+              <span class="metric-label">FINAL SCORE</span>
+              <span id="end-score" class="metric-value">0</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">BRIDGES FUSED</span>
+              <span id="end-fused" class="metric-value">0</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">SECTORS</span>
+              <span id="end-sectors" class="metric-value">1 / 3</span>
+            </div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
+            <button id="btn-end-title" class="btn btn-secondary" type="button">Title Screen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Exit Overlay -->
+      <section id="exit-screen" class="overlay-screen hidden" aria-modal="true" role="dialog">
+        <div class="frost-panel compact-panel">
+          <div class="ice-badge">PYROMETER POWERED DOWN</div>
+          <h2 class="panel-heading">Expedition Exited</h2>
+          <p class="game-subtitle">
+            All telemetry channels are closed. You can safely close this browser tab or relaunch the expedition below.
+          </p>
+          <div class="menu-actions">
+            <button id="btn-relaunch" class="btn btn-primary" type="button">Return to Title Screen</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script defer src="src/config.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/world.js"></script>
+  <script defer src="src/entities.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>
