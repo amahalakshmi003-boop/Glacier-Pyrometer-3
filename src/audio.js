@@ -117,6 +117,14 @@
       this.playTone({ freq: 554, endFreq: 554, type: 'triangle', duration: 0.14, gain: 0.1, delay: 0.1 });
       this.playTone({ freq: 659, endFreq: 659, type: 'triangle', duration: 0.22, gain: 0.11, delay: 0.2 });
     }
+
+    playVictoryFanfare() {
+      this.unlock();
+      const notes = [440, 554.37, 659.25, 880, 1108.73];
+      notes.forEach((f, idx) => {
+        this.playTone({ freq: f, endFreq: f, type: 'triangle', duration: 0.26, gain: 0.11, delay: idx * 0.11 });
+      });
+    }
   }
 
   global.CBP = global.CBP || {};

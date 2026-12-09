@@ -13,6 +13,7 @@
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
     LEVEL_CLEAR: 'LEVEL_CLEAR',
+    FINALE_ANIM: 'FINALE_ANIM',
     GAMEOVER: 'GAMEOVER',
     VICTORY: 'VICTORY',
     EXITED: 'EXITED'
@@ -112,6 +113,8 @@
       this._lastRenderedIntegrity = -1;
       this._zoneMeterNodes = [];
       this._toastTimer = 0;
+      this._finaleTimer = 0;
+      this._finaleSparkTimer = 0;
 
       this.input = {
         left: false,
@@ -715,6 +718,26 @@
         return;
       }
 
+      if (this.state === STATES.FINALE_ANIM) {
+        this._finaleTimer += dt;
+        this._finaleSparkTimer += dt;
+        this.world.update(dt, -999, -999, false);
+        this.particles.update(dt);
+
+        // Emit celebratory 4-color crystal bursts from the Summit Beacon
+        if (this._finaleSparkTimer > 0.16) {
+          this._finaleSparkTimer = 0;
+          const colors = ['#ff5a6e', '#4cc9ff', '#4ce89f', '#ffd447'];
+          const col = colors[Math.floor(Math.random() * colors.length)];
+          this.particles.spawnIceShards(this.world.beacon.x, this.world.beacon.y - 114, 14, col);
+        }
+
+        if (this._finaleTimer >= 3.4) {
+          this._showEndScreen(true);
+        }
+        return;
+      }
+
       if (this.state !== STATES.PLAYING) return;
 
       this.timeRemainingSec = Math.max(0, this.timeRemainingSec - dt);
@@ -852,8 +875,15 @@
           `All Kiln Zones regulated and Fragile Cores secured. Score: ${this.score}`;
         this._setState(STATES.LEVEL_CLEAR);
       } else {
-        this._showEndScreen(true);
+        this._startFinaleAnimation();
       }
+    }
+
+    _startFinaleAnimation() {
+      this._finaleTimer = 0;
+      this._finaleSparkTimer = 0;
+      this.sound.playVictoryFanfare();
+      this._setState(STATES.FINALE_ANIM);
     }
 
     _showEndScreen(victory, customReason = null, customTitle = null) {
@@ -1007,6 +1037,73 @@
       const beamX = this.state === STATES.PLAYING && r ? r.hitX : null;
       const beamY = this.state === STATES.PLAYING && r ? r.hitY : null;
       this.world.renderSnowOverlay(ctx, this.cameraX, beamX, beamY);
+
+      if (this.state === STATES.FINALE_ANIM) {
+        this._renderFinaleOverlay(ctx);
+      }
+      ctx.restore();
+    }
+
+    _renderFinaleOverlay(ctx) {
+      const t = this._finaleTimer;
+      const progress = Math.min(1, t / 3.4);
+      const bx = this.world.beacon.x - this.cameraX;
+      const by = this.world.beacon.y - 114;
+
+      ctx.save();
+
+      // Four-color filament beams ascending into an Aurora Prism Crown
+      const colors = ['#ff5a6e', '#4cc9ff', '#4ce89f', '#ffd447'];
+      colors.forEach((col, i) => {
+        const angle = -Math.PI * 0.5 + (i - 1.5) * 0.22 * Math.sin(t * 2.2 + i);
+        const len = 340 * Math.min(1, t * 1.4);
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 5;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + Math.cos(angle) * len, by + Math.sin(angle) * len);
+        ctx.stroke();
+      });
+
+      // Expanding cryo-aurora shockwave rings
+      for (let rIdx = 0; rIdx < 3; rIdx++) {
+        const ringT = (t * 0.7 + rIdx * 0.33) % 1;
+        ctx.globalAlpha = (1 - ringT) * 0.65;
+        ctx.strokeStyle = rIdx % 2 === 0 ? '#72f7ff' : '#4ce89f';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(bx, by, 24 + ringT * 260, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Celebratory Banner
+      const textAlpha = Math.min(1, t * 1.3);
+      ctx.globalAlpha = textAlpha;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(5, 19, 34, 0.84)';
+      ctx.strokeStyle = '#6ef3ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(CONFIG.VIRTUAL_WIDTH * 0.5 - 300, 120, 600, 74, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ULTIMATE PYROMETER SYNCHRONIZED!', CONFIG.VIRTUAL_WIDTH * 0.5, 152);
+
+      ctx.fillStyle = '#7effc6';
+      ctx.font = '700 13px "Segoe UI", sans-serif';
+      ctx.fillText(
+        `ALL 5 KILN ZONES REGULATED · ALL CORES INTACT (${Math.round(progress * 100)}%)`,
+        CONFIG.VIRTUAL_WIDTH * 0.5,
+        176
+      );
+
       ctx.restore();
     }
   }

@@ -229,70 +229,87 @@
     },
     {
       id: 5,
-      name: 'Level 5: Summit Core Array',
-      subtitle: 'Master all four filament colors across three multi-zone Kilns to unlock the Summit Beacon.',
+      name: 'Level 5: Ultimate Pyrometer',
+      subtitle: 'Regulate Z1 → Z5 in sequence across interconnected glacier lanes and protect all five cores.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 140,
-      worldWidth: 2880,
-      windStrength: 42,
-      spawn: { x: 75, y: 455 },
+      timeLimitSec: 120,
+      fogHazard: true,
+      fogMode: 'periodic',
+      worldWidth: 2940,
+      windStrength: 36,
+      spawn: { x: 70, y: 450 },
       platforms: [
-        { id: 'p1', x: 0, y: 505, w: 360, h: 275, icicles: true },
-        { id: 'p2', x: 520, y: 455, w: 340, h: 325, icicles: true },
-        { id: 'p3', x: 1020, y: 400, w: 360, h: 380, icicles: true },
-        { id: 'p4', x: 1540, y: 470, w: 350, h: 310, icicles: true },
-        { id: 'p5', x: 2050, y: 425, w: 330, h: 355, icicles: false },
-        { id: 'p6', x: 2530, y: 395, w: 350, h: 385, icicles: true }
+        { id: 'p1', x: 0, y: 500, w: 360, h: 280, icicles: true },
+        { id: 'p2_upper', x: 520, y: 405, w: 460, h: 44, floating: true, icicles: true },
+        { id: 'p3_lower', x: 520, y: 535, w: 460, h: 245, icicles: false },
+        { id: 'p4_upper', x: 1140, y: 415, w: 390, h: 44, floating: true, icicles: true },
+        { id: 'p4_lower', x: 1140, y: 525, w: 390, h: 255, icicles: false },
+        { id: 'p5', x: 1740, y: 455, w: 360, h: 325, icicles: true },
+        { id: 'p6', x: 2260, y: 445, w: 200, h: 335, icicles: false },
+        { id: 'p7', x: 2610, y: 435, w: 330, h: 345, icicles: true }
       ],
       bridges: [
-        { id: 'b1', x: 360, y: 480, w: 160, pyrometerSide: 'left' },
-        { id: 'b2', x: 860, y: 428, w: 160, pyrometerSide: 'right' },
-        { id: 'b3', x: 1380, y: 435, w: 160, pyrometerSide: 'left' },
-        { id: 'b4', x: 1890, y: 448, w: 160, pyrometerSide: 'right' },
-        { id: 'b5', x: 2380, y: 410, w: 150, pyrometerSide: 'left' }
+        { id: 'b1', x: 360, y: 422, w: 160, pyrometerSide: 'left' },
+        { id: 'b2', x: 360, y: 515, w: 160, pyrometerSide: 'left' },
+        { id: 'b3', x: 980, y: 412, w: 160, pyrometerSide: 'left' },
+        { id: 'b4', x: 980, y: 522, w: 160, pyrometerSide: 'right' },
+        { id: 'b5', x: 2100, y: 445, w: 160, pyrometerSide: 'left' },
+        { id: 'b6', x: 2460, y: 435, w: 150, pyrometerSide: 'right' }
+      ],
+      cornices: [
+        { id: 'cor1', x: 1555, y: 435, w: 140, cycleSec: 5.4, onSec: 3.6, phase: 0 },
+        { id: 'cor2', x: 1555, y: 505, w: 140, cycleSec: 5.4, onSec: 3.6, phase: 1.5 }
       ],
       kilns: [
         {
           id: 'k1',
-          x: 235,
-          y: 505,
+          x: 225,
+          y: 500,
           zones: [
-            { id: 'z1', label: 'Z1', targetColor: 'red', connectedColor: 'blue', bridgeId: 'b1' },
-            { id: 'z2', label: 'Z2', targetColor: 'blue', connectedColor: 'red', bridgeId: 'b2' }
+            { id: 'z1', label: 'Z1', targetColor: 'blue', connectedColor: 'red', initialTempC: 34, heatRate: 2.0, bridgeId: 'b1' },
+            { id: 'z2', label: 'Z2', targetColor: 'yellow', connectedColor: 'green', initialTempC: 18, heatRate: 1.4, bridgeId: 'b2', requiresZone: 'z1' }
           ]
         },
         {
           id: 'k2',
-          x: 1200,
-          y: 400,
+          x: 840,
+          y: 405,
           zones: [
-            { id: 'z3', label: 'Z3', targetColor: 'green', connectedColor: 'yellow', bridgeId: 'b3' },
-            { id: 'z4', label: 'Z4', targetColor: 'yellow', connectedColor: 'green', bridgeId: 'b4' }
+            { id: 'z3', label: 'Z3', targetColor: 'red', connectedColor: 'yellow', initialTempC: 22, heatRate: 1.2, bridgeId: 'b3', requiresZone: 'z2' }
           ]
         },
         {
           id: 'k3',
-          x: 2210,
-          y: 425,
+          x: 855,
+          y: 535,
           zones: [
-            { id: 'z5', label: 'Z5', targetColor: 'blue', connectedColor: 'yellow', bridgeId: 'b5' },
-            { id: 'z6', label: 'Z6', targetColor: 'red', connectedColor: null, bridgeId: null }
+            { id: 'z4', label: 'Z4', targetColor: 'green', connectedColor: 'blue', initialTempC: 14, heatRate: 1.0, bridgeId: 'b4', requiresZone: 'z3' }
+          ]
+        },
+        {
+          id: 'k4',
+          x: 1920,
+          y: 455,
+          zones: [
+            { id: 'z5', label: 'Z5', targetColor: 'yellow', connectedColor: 'red', initialTempC: 10, heatRate: 1.0, bridgeIds: ['b5', 'b6'], requiresZone: 'z4' }
           ]
         }
       ],
       cores: [
-        { id: 'c1', x: 690, y: 407, kilnId: 'k1' },
-        { id: 'c2', x: 1105, y: 352, kilnId: 'k1' },
-        { id: 'c3', x: 1715, y: 422, kilnId: 'k2' },
-        { id: 'c4', x: 2115, y: 377, kilnId: 'k2' },
-        { id: 'c5', x: 2630, y: 347, kilnId: 'k3' }
+        { id: 'c1', x: 615, y: 357, kilnId: 'k1' },
+        { id: 'c2', x: 635, y: 487, kilnId: 'k1' },
+        { id: 'c3', x: 1320, y: 367, kilnId: 'k2' },
+        { id: 'c4', x: 1350, y: 477, kilnId: 'k3' },
+        { id: 'c5', x: 2360, y: 397, kilnId: 'k4' }
       ],
       obstacles: [
-        { x: 775, y: 455, w: 30, h: 24, kind: 'spikes' },
-        { x: 1795, y: 470, w: 36, h: 32, kind: 'block' },
-        { x: 2695, y: 395, w: 30, h: 24, kind: 'spikes' }
+        { x: 560, y: 535, w: 36, h: 34, kind: 'block' },
+        { x: 1185, y: 525, w: 36, h: 34, kind: 'block' },
+        { x: 705, y: 405, w: 30, h: 32, kind: 'movingIce', minX: 660, maxX: 785, speed: 105 },
+        { x: 730, y: 535, w: 30, h: 30, kind: 'snowball', minX: 685, maxX: 805, speed: 95 },
+        { x: 1410, y: 525, w: 32, h: 34, kind: 'movingIce', minX: 1385, maxX: 1500, speed: 115 }
       ],
-      beacon: { x: 2765, y: 395 }
+      beacon: { x: 2790, y: 435 }
     }
   ];
 
