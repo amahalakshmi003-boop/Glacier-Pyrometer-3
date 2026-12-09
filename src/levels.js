@@ -21,6 +21,8 @@
       subtitle: 'Select a filament color, match Zone Z1 to its Red target, and keep the Fragile Core safe.',
       isTutorial: true,
       availableColors: ['red', 'blue'],
+      timeLimitSec: 120,
+      fogHazard: false,
       worldWidth: 1280,
       windStrength: 0,
       spawn: { x: 95, y: 450 },
@@ -49,58 +51,58 @@
     },
     {
       id: 2,
-      name: 'Level 2: Twin Conduit Span',
-      subtitle: 'Rotate or switch swapped filaments at Kiln 1 (Green & Yellow), then match Kiln 2 (Red).',
-      availableColors: ['red', 'blue', 'green', 'yellow'],
-      worldWidth: 1960,
+      name: 'Level 2: Dual Target Challenge',
+      subtitle: 'Regulate both Kiln Zones across the split ice lanes before drifting fog and the clock close in.',
+      availableColors: ['red', 'blue', 'green'],
+      timeLimitSec: 75,
+      fogHazard: true,
+      worldWidth: 1620,
       windStrength: 0,
-      spawn: { x: 75, y: 460 },
+      spawn: { x: 70, y: 435 },
       platforms: [
-        { id: 'p1', x: 0, y: 510, w: 380, h: 270, icicles: true },
-        { id: 'p2', x: 530, y: 475, w: 390, h: 305, icicles: true },
-        { id: 'p3', x: 1070, y: 435, w: 360, h: 345, icicles: false },
-        { id: 'p4', x: 1580, y: 460, w: 380, h: 320, icicles: true }
+        { id: 'p1', x: 0, y: 485, w: 380, h: 295, icicles: true },
+        { id: 'p2_upper', x: 540, y: 405, w: 460, h: 44, floating: true, icicles: true },
+        { id: 'p3_lower', x: 540, y: 530, w: 460, h: 250, icicles: false },
+        { id: 'p4', x: 1120, y: 475, w: 500, h: 305, icicles: true }
       ],
       bridges: [
-        { id: 'b1', x: 380, y: 494, w: 150, pyrometerSide: 'left' },
-        { id: 'b2', x: 920, y: 456, w: 150, pyrometerSide: 'left' },
-        { id: 'b3', x: 1430, y: 448, w: 150, pyrometerSide: 'right' }
+        { id: 'b1', x: 380, y: 422, w: 160, pyrometerSide: 'left' },
+        { id: 'b2', x: 380, y: 512, w: 160, pyrometerSide: 'left' }
       ],
       kilns: [
         {
           id: 'k1',
           x: 245,
-          y: 510,
+          y: 485,
           zones: [
-            { id: 'z1', label: 'Z1', targetColor: 'green', connectedColor: 'yellow', bridgeId: 'b1' },
-            { id: 'z2', label: 'Z2', targetColor: 'yellow', connectedColor: 'green', bridgeId: 'b2' }
+            { id: 'z1', label: 'Z1', targetColor: 'green', connectedColor: 'red', bridgeId: 'b1' }
           ]
         },
         {
           id: 'k2',
-          x: 1215,
-          y: 435,
+          x: 685,
+          y: 405,
           zones: [
-            { id: 'z3', label: 'Z3', targetColor: 'red', connectedColor: 'blue', bridgeId: 'b3' }
+            { id: 'z2', label: 'Z2', targetColor: 'blue', connectedColor: 'green', bridgeId: 'b2' }
           ]
         }
       ],
       cores: [
-        { id: 'c1', x: 725, y: 427, kilnId: 'k1' },
-        { id: 'c2', x: 1320, y: 387, kilnId: 'k1' },
-        { id: 'c3', x: 1680, y: 412, kilnId: 'k2' }
+        { id: 'c1', x: 865, y: 357, kilnId: 'k1' },
+        { id: 'c2', x: 790, y: 482, kilnId: 'k2' }
       ],
       obstacles: [
-        { x: 615, y: 475, w: 36, h: 30, kind: 'block' },
-        { x: 815, y: 475, w: 30, h: 24, kind: 'spikes' }
+        { x: 590, y: 530, w: 38, h: 34, kind: 'block' },
+        { x: 1245, y: 475, w: 30, h: 24, kind: 'spikes' }
       ],
-      beacon: { x: 1835, y: 460 }
+      beacon: { x: 1455, y: 475 }
     },
     {
       id: 3,
       name: 'Level 3: Serac Cascade',
       subtitle: 'Regulate both dual-zone Kiln Stations across upper and lower glacier shelves.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
+      timeLimitSec: 110,
       worldWidth: 2220,
       windStrength: 20,
       spawn: { x: 70, y: 440 },
@@ -152,6 +154,7 @@
       name: 'Level 4: Cryo-Thermal Lock',
       subtitle: 'Three Kiln Stations guard four bridges. Keep overheating down to save all four cores.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
+      timeLimitSec: 125,
       worldWidth: 2560,
       windStrength: 32,
       spawn: { x: 70, y: 460 },
@@ -214,6 +217,7 @@
       name: 'Level 5: Summit Core Array',
       subtitle: 'Master all four filament colors across three multi-zone Kilns to unlock the Summit Beacon.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
+      timeLimitSec: 140,
       worldWidth: 2880,
       windStrength: 42,
       spawn: { x: 75, y: 455 },

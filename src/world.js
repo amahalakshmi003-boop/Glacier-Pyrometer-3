@@ -90,11 +90,15 @@
       this.floatingTexts = [];
       this.windTimer = 0;
       this.windActive = false;
+      this.fogEnabled = Boolean(this.level.fogHazard);
+      this.fogIntensity = this.fogEnabled ? 0.08 : 0;
+      this.fogBanks = [];
 
       this._syncBridgesFromKilns();
       this._buildCrevasses();
       this._buildBackdrop();
       this._initSnowAndStars();
+      this._initFogBanks();
     }
 
     classifyTempState(tempC) {
@@ -326,9 +330,12 @@
     }
 
     _buildCrevasses() {
-      for (let i = 0; i < this.platforms.length - 1; i++) {
-        const left = this.platforms[i];
-        const right = this.platforms[i + 1];
+      const groundPlatforms = this.platforms
+        .filter((p) => !p.floating)
+        .sort((a, b) => a.x - b.x);
+      for (let i = 0; i < groundPlatforms.length - 1; i++) {
+        const left = groundPlatforms[i];
+        const right = groundPlatforms[i + 1];
         if (right.x > left.x + left.w) {
           this.crevasses.push({
             x: left.x + left.w,
@@ -382,6 +389,20 @@
       }
     }
 
+    _initFogBanks() {
+      if (!this.fogEnabled) return;
+      for (let i = 0; i < 12; i++) {
+        this.fogBanks.push({
+          x: (i * 220) % (this.worldEndX + 300),
+          y: 260 + (i % 4) * 76,
+          rx: 130 + (i % 3) * 55,
+          ry: 46 + (i % 2) * 22,
+          speed: 22 + (i % 4) * 8,
+          phase: i * 0.9
+        });
+      }
+    }
+
     getCurrentWindForce() {
       return this.windActive ? -this.level.windStrength : 0;
     }
@@ -395,6 +416,18 @@
       }
 
       const windPush = this.getCurrentWindForce();
+      if (this.fogEnabled) {
+        if (isGameplayActive) {
+          this.fogIntensity = Math.min(0.86, this.fogIntensity + dt * 0.017);
+        }
+        for (const bank of this.fogBanks) {
+          bank.x -= (bank.speed - windPush * 0.5) * dt;
+          bank.phase += dt * 1.1;
+          if (bank.x + bank.rx < -120) {
+            bank.x = this.worldEndX + bank.rx + 60;
+          }
+        }
+      }
       for (const flake of this.snowflakes) {
         flake.x += (flake.speedX + windPush * 2.2) * dt;
         flake.y += flake.speedY * dt;
@@ -623,8 +656,37 @@
       }
     }
 
-    renderSnowOverlay(ctx) {
+    renderSnowOverlay(ctx, cameraX = 0, beamHitX = null, beamHitY = null) {
       ctx.save();
+      if (this.fogEnabled && this.fogIntensity > 0) {
+        // Global atmospheric haze that gradually reduces visibility
+        ctx.fillStyle = `rgba(178, 224, 246, ${this.fogIntensity * 0.28})`;
+        ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+
+        for (const bank of this.fogBanks) {
+          const sx = bank.x - cameraX;
+          const sy = bank.y + Math.sin(bank.phase) * 10;
+          if (sx + bank.rx < -80 || sx - bank.rx > CONFIG.VIRTUAL_WIDTH + 80) continue;
+
+          // Aiming pyrometer beam nearby parts the fog slightly around the probe
+          let clearFactor = 1;
+          if (beamHitX !== null && beamHitY !== null) {
+            const dist = Math.hypot(bank.x - beamHitX, sy - beamHitY);
+            if (dist < 145) clearFactor = Math.max(0.28, dist / 145);
+          }
+
+          const alpha = Math.min(0.68, this.fogIntensity * 0.72) * clearFactor;
+          const grad = ctx.createRadialGradient(sx, sy, bank.rx * 0.15, sx, sy, bank.rx);
+          grad.addColorStop(0, `rgba(198, 234, 250, ${alpha})`);
+          grad.addColorStop(0.65, `rgba(164, 214, 238, ${alpha * 0.55})`);
+          grad.addColorStop(1, 'rgba(164, 214, 238, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, bank.rx, bank.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       for (const flake of this.snowflakes) {
         ctx.fillStyle = `rgba(225, 246, 255, ${flake.alpha})`;
         ctx.beginPath();
@@ -902,10 +964,14 @@
       ctx.fill();
       ctx.stroke();
 
+      const targetAlpha = this.fogEnabled ? Math.max(0.24, 1 - this.fogIntensity * 0.78) : 1;
+      ctx.save();
+      ctx.globalAlpha = targetAlpha;
       ctx.fillStyle = targetMeta.color;
       ctx.beginPath();
       ctx.arc(boxX + 12, boxY + 11, 5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px "Cascadia Code", Consolas, monospace';
@@ -1013,13 +1079,18 @@
         ctx.lineTo(zx, zy + 16);
         ctx.stroke();
 
+      // Outer Target Color Ring (gradually obscured by drifting fog hazard)
+        const targetAlpha = this.fogEnabled ? Math.max(0.24, 1 - this.fogIntensity * 0.78) : 1;
         ctx.fillStyle = '#081b2e';
         ctx.strokeStyle = targetMeta.color;
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(zx, zy, 15, 0, Math.PI * 2);
         ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = targetAlpha;
         ctx.stroke();
+        ctx.restore();
 
         if (connMeta) {
           ctx.fillStyle = connMeta.color;

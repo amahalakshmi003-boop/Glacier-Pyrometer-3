@@ -486,6 +486,15 @@ body {
   align-items: flex-end;
 }
 
+.hud-mono.timer-warn {
+  color: var(--fil-yellow);
+}
+
+.hud-mono.timer-crit {
+  color: #ff7082;
+  animation: critPulse 0.7s ease-in-out infinite alternate;
+}
+
 .icon-btn {
   pointer-events: auto;
   width: 36px;

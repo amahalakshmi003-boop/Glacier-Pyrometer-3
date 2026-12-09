@@ -36,7 +36,9 @@
         pyroTemp: document.getElementById('pyro-temp'),
         pyroLabel: document.getElementById('pyro-label'),
         actionToast: document.getElementById('action-toast'),
+        fogAlert: document.getElementById('fog-alert'),
         windAlert: document.getElementById('wind-alert'),
+        hudTimer: document.getElementById('hud-timer'),
         hudScore: document.getElementById('hud-score'),
         tutorialBanner: document.getElementById('tutorial-banner'),
         tutorialText: document.getElementById('tutorial-text'),
@@ -97,6 +99,7 @@
       this.levelIndex = 0;
       this.score = 0;
       this.totalCoresCollected = 0;
+      this.timeRemainingSec = 120;
       this.selectedColor = 'red'; // 'red' | 'blue' | 'green' | 'yellow'
       this.cameraX = 0;
       this.timeSec = 0;
@@ -588,6 +591,7 @@
       this.player = new Explorer(lvl.spawn.x, lvl.spawn.y);
       this.player.activeFilament = this.selectedColor;
       this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : Math.max(1, prevIntegrity);
+      this.timeRemainingSec = lvl.timeLimitSec || 120;
       this.cameraX = 0;
       this.particles = new ParticleSystem();
       this._lastRenderedIntegrity = -1;
@@ -683,6 +687,17 @@
       }
 
       if (this.state !== STATES.PLAYING) return;
+
+      this.timeRemainingSec = Math.max(0, this.timeRemainingSec - dt);
+      if (this.timeRemainingSec <= 0) {
+        this.sound.playDamage();
+        this._showEndScreen(
+          false,
+          `Time ran out in ${this.world.level.name}! Regulate every Kiln Zone and protect all cores before the timer hits 00:00.`,
+          'Time Expired!'
+        );
+        return;
+      }
 
       if (this.input.pointerActive) {
         this.input.pointerWorldX = this.input.pointerScreenX + this.cameraX;
@@ -903,6 +918,14 @@
       this.ui.pyroLabel.textContent = r.label;
       this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
 
+      const secs = Math.ceil(this.timeRemainingSec);
+      const mins = Math.floor(secs / 60);
+      const rem = secs % 60;
+      this.ui.hudTimer.textContent = `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      this.ui.hudTimer.className =
+        secs <= 12 ? 'hud-mono timer-crit' : secs <= 25 ? 'hud-mono timer-warn' : 'hud-mono';
+
+      this.ui.fogAlert.classList.toggle('hidden', !this.world.fogEnabled);
       this.ui.windAlert.classList.toggle('hidden', !this.world.windActive);
       this._syncTutorialBanner();
     }
@@ -927,7 +950,10 @@
       this.particles.render(ctx);
       ctx.restore();
 
-      this.world.renderSnowOverlay(ctx);
+      const r = this.player?.pyrometerReading;
+      const beamX = this.state === STATES.PLAYING && r ? r.hitX : null;
+      const beamY = this.state === STATES.PLAYING && r ? r.hitY : null;
+      this.world.renderSnowOverlay(ctx, this.cameraX, beamX, beamY);
       ctx.restore();
     }
   }
