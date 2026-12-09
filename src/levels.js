@@ -56,14 +56,14 @@
       difficulty: 'Easy',
       subtitle: 'Regulate both Kiln Zones across the split ice lanes before drifting fog and the clock close in.',
       availableColors: ['red', 'blue', 'green'],
-      timeLimitSec: 75,
+      timeLimitSec: 85,
       fogHazard: true,
       worldWidth: 1620,
       windStrength: 0,
       spawn: { x: 70, y: 435 },
       platforms: [
         { id: 'p1', x: 0, y: 485, w: 380, h: 295, icicles: true },
-        { id: 'p2_upper', x: 540, y: 405, w: 460, h: 44, floating: true, icicles: true },
+        { id: 'p2_upper', x: 540, y: 405, w: 380, h: 44, floating: true, icicles: true },
         { id: 'p3_lower', x: 540, y: 530, w: 460, h: 250, icicles: false },
         { id: 'p4', x: 1120, y: 475, w: 500, h: 305, icicles: true }
       ],
@@ -90,7 +90,7 @@
         }
       ],
       cores: [
-        { id: 'c1', x: 865, y: 357, kilnId: 'k1' },
+        { id: 'c1', x: 845, y: 357, kilnId: 'k1' },
         { id: 'c2', x: 790, y: 482, kilnId: 'k2' }
       ],
       obstacles: [
@@ -105,7 +105,7 @@
       difficulty: 'Medium',
       subtitle: 'Solve Z1 → Z2 → Z3 in sequence across interconnected ice bridges while dodging moving snowdrifts.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 115,
+      timeLimitSec: 110,
       maxMistakes: 3,
       worldWidth: 2130,
       windStrength: 18,
@@ -113,7 +113,7 @@
       platforms: [
         { id: 'p1', x: 0, y: 500, w: 350, h: 280, icicles: true },
         { id: 'p2', x: 500, y: 495, w: 460, h: 285, icicles: true },
-        { id: 'p3_upper', x: 1120, y: 395, w: 480, h: 44, floating: true, icicles: true },
+        { id: 'p3_upper', x: 1120, y: 395, w: 410, h: 44, floating: true, icicles: true },
         { id: 'p4_lower', x: 1120, y: 535, w: 480, h: 245, icicles: false },
         { id: 'p5', x: 1750, y: 475, w: 380, h: 305, icicles: true }
       ],
@@ -142,7 +142,7 @@
         },
         {
           id: 'k3',
-          x: 1495,
+          x: 1455,
           y: 395,
           zones: [
             { id: 'z3', label: 'Z3', targetColor: 'blue', connectedColor: null, bridgeIds: ['b3', 'b4'], requiresZone: 'z2' }
@@ -168,7 +168,7 @@
       difficulty: 'Hard',
       subtitle: 'Prioritize critical Kiln Zones, time shearing snow cornices, and beat the blizzard countdown.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 90,
+      timeLimitSec: 105,
       fogHazard: true,
       fogMode: 'periodic',
       worldWidth: 2780,
@@ -237,7 +237,7 @@
       difficulty: 'Expert',
       subtitle: 'Regulate Z1 → Z5 in sequence across interconnected glacier lanes and protect all five cores.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 120,
+      timeLimitSec: 135,
       fogHazard: true,
       fogMode: 'periodic',
       worldWidth: 2940,
@@ -245,9 +245,10 @@
       spawn: { x: 70, y: 450 },
       platforms: [
         { id: 'p1', x: 0, y: 500, w: 360, h: 280, icicles: true },
-        { id: 'p2_upper', x: 520, y: 405, w: 460, h: 44, floating: true, icicles: true },
+        { id: 'p2_upper_a', x: 520, y: 405, w: 220, h: 44, floating: true, icicles: true },
+        { id: 'p2_upper_b', x: 810, y: 405, w: 170, h: 44, floating: true, icicles: true },
         { id: 'p3_lower', x: 520, y: 535, w: 460, h: 245, icicles: false },
-        { id: 'p4_upper', x: 1140, y: 415, w: 390, h: 44, floating: true, icicles: true },
+        { id: 'p4_upper', x: 1140, y: 415, w: 320, h: 44, floating: true, icicles: true },
         { id: 'p4_lower', x: 1140, y: 525, w: 390, h: 255, icicles: false },
         { id: 'p5', x: 1740, y: 455, w: 360, h: 325, icicles: true },
         { id: 'p6', x: 2260, y: 445, w: 200, h: 335, icicles: false },
@@ -277,18 +278,18 @@
         },
         {
           id: 'k2',
-          x: 840,
+          x: 895,
           y: 405,
           zones: [
-            { id: 'z3', label: 'Z3', targetColor: 'red', connectedColor: 'yellow', initialTempC: 22, heatRate: 1.2, bridgeId: 'b3', requiresZone: 'z2' }
+            { id: 'z3', label: 'Z3', targetColor: 'red', connectedColor: 'yellow', initialTempC: 16, heatRate: 1.1, bridgeId: 'b3', requiresZone: 'z2' }
           ]
         },
         {
           id: 'k3',
-          x: 855,
+          x: 895,
           y: 535,
           zones: [
-            { id: 'z4', label: 'Z4', targetColor: 'green', connectedColor: 'blue', initialTempC: 14, heatRate: 1.0, bridgeId: 'b4', requiresZone: 'z3' }
+            { id: 'z4', label: 'Z4', targetColor: 'green', connectedColor: 'blue', initialTempC: 10, heatRate: 0.9, bridgeId: 'b4', requiresZone: 'z3' }
           ]
         },
         {
@@ -296,7 +297,7 @@
           x: 1920,
           y: 455,
           zones: [
-            { id: 'z5', label: 'Z5', targetColor: 'yellow', connectedColor: 'red', initialTempC: 10, heatRate: 1.0, bridgeIds: ['b5', 'b6'], requiresZone: 'z4' }
+            { id: 'z5', label: 'Z5', targetColor: 'yellow', connectedColor: 'red', initialTempC: 0, heatRate: 0.45, bridgeIds: ['b5', 'b6'], requiresZone: 'z4' }
           ]
         }
       ],
@@ -309,10 +310,11 @@
       ],
       obstacles: [
         { x: 560, y: 535, w: 36, h: 34, kind: 'block' },
+        { x: 755, y: 535, w: 38, h: 34, kind: 'block' },
         { x: 1185, y: 525, w: 36, h: 34, kind: 'block' },
-        { x: 705, y: 405, w: 30, h: 32, kind: 'movingIce', minX: 660, maxX: 785, speed: 105 },
-        { x: 730, y: 535, w: 30, h: 30, kind: 'snowball', minX: 685, maxX: 805, speed: 95 },
-        { x: 1410, y: 525, w: 32, h: 34, kind: 'movingIce', minX: 1385, maxX: 1500, speed: 115 }
+        { x: 655, y: 405, w: 28, h: 30, kind: 'movingIce', minX: 640, maxX: 730, speed: 95 },
+        { x: 685, y: 535, w: 30, h: 30, kind: 'snowball', minX: 660, maxX: 745, speed: 90 },
+        { x: 1410, y: 525, w: 32, h: 34, kind: 'movingIce', minX: 1385, maxX: 1495, speed: 110 }
       ],
       beacon: { x: 2790, y: 435 }
     }

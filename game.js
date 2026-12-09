@@ -324,6 +324,9 @@
         this._levelStartCores = this.totalCoresCollected;
         this._loadLevel(this.levelIndex, false);
         this._setState(STATES.PLAYING);
+        if (!this.world.level.isTutorial) {
+          this._showToast(this.world.level.subtitle, 'info', 4.0);
+        }
       });
 
       this.ui.btnClearRestart.addEventListener('click', () => {
@@ -701,8 +704,8 @@
       }
     }
 
-    _showToast(message, variant = 'info') {
-      this._toastTimer = 2.1;
+    _showToast(message, variant = 'info', duration = 2.2) {
+      this._toastTimer = duration;
       this.ui.actionToast.textContent = message;
       this.ui.actionToast.className = 'action-toast';
       if (variant === 'invalid') this.ui.actionToast.classList.add('toast-invalid');
@@ -744,6 +747,9 @@
         this._selectFilament((lvl.availableColors && lvl.availableColors[0]) || 'red');
       }
       this._setState(STATES.PLAYING);
+      if (!lvl.isTutorial) {
+        this._showToast(lvl.subtitle, 'info', 4.0);
+      }
     }
 
     restartCurrentLevel() {
