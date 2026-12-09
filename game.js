@@ -38,6 +38,8 @@
         actionToast: document.getElementById('action-toast'),
         windAlert: document.getElementById('wind-alert'),
         hudScore: document.getElementById('hud-score'),
+        tutorialBanner: document.getElementById('tutorial-banner'),
+        tutorialText: document.getElementById('tutorial-text'),
         touchControls: document.getElementById('touch-controls'),
 
         btnFilRed: document.getElementById('btn-fil-red'),
@@ -262,13 +264,14 @@
         }
 
         if (this.state === STATES.PLAYING) {
-          if (e.code === 'Digit1') this._selectFilament('red');
-          if (e.code === 'Digit2') this._selectFilament('blue');
-          if (e.code === 'Digit3') this._selectFilament('green');
-          if (e.code === 'Digit4') this._selectFilament('yellow');
+          const allowed = this._getAvailableColors();
+          if (e.code === 'Digit1' && allowed.includes('red')) this._selectFilament('red');
+          if (e.code === 'Digit2' && allowed.includes('blue')) this._selectFilament('blue');
+          if (e.code === 'Digit3' && allowed.includes('green')) this._selectFilament('green');
+          if (e.code === 'Digit4' && allowed.includes('yellow')) this._selectFilament('yellow');
           if (e.code === 'KeyQ') {
-            const order = CONFIG.PYROMETER.COLOR_ORDER;
-            const next = order[(order.indexOf(this.selectedColor) + 1) % order.length];
+            const idx = allowed.indexOf(this.selectedColor);
+            const next = allowed[(idx + 1) % allowed.length];
             this._selectFilament(next);
           }
           if (e.code === 'KeyE') this._applyToNearestKiln();
@@ -503,7 +506,28 @@
       this._rotateKiln(nearby);
     }
 
+    _getAvailableColors() {
+      return this.world?.level?.availableColors || CONFIG.PYROMETER.COLOR_ORDER;
+    }
+
+    _syncFilamentAvailability() {
+      const allowed = this._getAvailableColors();
+      const btns = {
+        red: this.ui.btnFilRed,
+        blue: this.ui.btnFilBlue,
+        green: this.ui.btnFilGreen,
+        yellow: this.ui.btnFilYellow
+      };
+      Object.entries(btns).forEach(([color, btn]) => {
+        btn.classList.toggle('hidden', !allowed.includes(color));
+      });
+      if (!allowed.includes(this.selectedColor)) {
+        this._selectFilament(allowed[0]);
+      }
+    }
+
     _selectFilament(color) {
+      if (!this._getAvailableColors().includes(color)) return;
       this.selectedColor = color;
       if (this.player) this.player.activeFilament = color;
 
@@ -540,7 +564,7 @@
 
     _loadPreviewWorld() {
       this.levelIndex = 0;
-      this.world = new GlacierWorld(0);
+      this.world = new GlacierWorld(Math.min(1, LEVELS.length - 1));
       const sp = this.world.level.spawn;
       this.player = new Explorer(sp.x, sp.y);
       this.cameraX = 0;
@@ -553,7 +577,7 @@
       this.score = 0;
       this.totalCoresCollected = 0;
       this._loadLevel(0, true);
-      this._selectFilament('red');
+      this._selectFilament('blue'); // Start Level 1 on Blue so player learns to select Red
       this._setState(STATES.PLAYING);
     }
 
@@ -567,6 +591,7 @@
       this.cameraX = 0;
       this.particles = new ParticleSystem();
       this._lastRenderedIntegrity = -1;
+      this._syncFilamentAvailability();
       this._buildZoneMeters();
       this.input.left = false;
       this.input.right = false;
@@ -594,9 +619,36 @@
 
       const showHud = nextState === STATES.PLAYING || nextState === STATES.PAUSED;
       this.ui.hud.classList.toggle('hidden', !showHud);
+      this._syncTutorialBanner();
 
       const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
       this.ui.touchControls.classList.toggle('hidden', !(showHud && isTouch));
+    }
+
+    _syncTutorialBanner() {
+      const active = this.state === STATES.PLAYING && Boolean(this.world?.level?.isTutorial);
+      this.ui.tutorialBanner.classList.toggle('hidden', !active);
+      if (!active) return;
+
+      const z1 = this.world.kilns[0]?.zones[0];
+      const core1 = this.world.cores[0];
+      let msg = '';
+
+      if (z1 && !z1.matched) {
+        if (z1.connectedColor !== null && z1.connectedColor !== z1.targetColor) {
+          msg = 'Mismatch! Wrong filament heats Zone Z1. Press [1] (1·RED) and click Z1 or press [E] to regulate.';
+        } else if (this.selectedColor !== z1.targetColor) {
+          msg = 'Step 1: Select the RED filament (Press [1] or click 1·RED above) to match Zone Z1\'s Red target ring.';
+        } else {
+          msg = 'Step 2: Walk to the Kiln and press [E] (or click Zone Z1 / Pyrometer Assembly) to connect RED.';
+        }
+      } else if (core1 && !core1.collected) {
+        msg = 'Step 3: Kiln regulated (-12°C SAFE)! Cross the Ice Bridge, collect the Fragile Core, and reach the Beacon.';
+      } else {
+        msg = 'Core secured! Walk to the glowing Outpost Beacon on the right to complete Level 1.';
+      }
+
+      this.ui.tutorialText.textContent = msg;
     }
 
     _startLoop() {
@@ -852,6 +904,7 @@
       this.ui.pyroPill.className = `pyrometer-pill status-${r.status}`;
 
       this.ui.windAlert.classList.toggle('hidden', !this.world.windActive);
+      this._syncTutorialBanner();
     }
 
     _render() {

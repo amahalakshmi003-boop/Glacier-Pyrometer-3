@@ -202,7 +202,7 @@
         }
       } else {
         const z = kiln.zones[0];
-        const order = CONFIG.PYROMETER.COLOR_ORDER;
+        const order = this.level.availableColors || CONFIG.PYROMETER.COLOR_ORDER;
         const idx = order.indexOf(z.connectedColor);
         z.connectedColor = order[(idx + 1) % order.length];
       }

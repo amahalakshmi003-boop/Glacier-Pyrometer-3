@@ -17,52 +17,41 @@
   const LEVELS = [
     {
       id: 1,
-      name: 'Level 1: Moraine Threshold',
-      subtitle: 'Match each Kiln Zone to its Target Color (Red & Blue) to stabilize bridges and protect the cores.',
-      worldWidth: 1620,
+      name: 'Level 1: Basic Alignment',
+      subtitle: 'Select a filament color, match Zone Z1 to its Red target, and keep the Fragile Core safe.',
+      isTutorial: true,
+      availableColors: ['red', 'blue'],
+      worldWidth: 1280,
       windStrength: 0,
-      spawn: { x: 80, y: 450 },
+      spawn: { x: 95, y: 450 },
       platforms: [
-        { id: 'p1', x: 0, y: 500, w: 390, h: 280, icicles: true },
-        { id: 'p2', x: 540, y: 470, w: 360, h: 310, icicles: false },
-        { id: 'p3', x: 1050, y: 440, w: 570, h: 340, icicles: true }
+        { id: 'p1', x: 0, y: 500, w: 480, h: 280, icicles: true },
+        { id: 'p2', x: 640, y: 500, w: 640, h: 280, icicles: true }
       ],
       bridges: [
-        { id: 'b1', x: 390, y: 486, w: 150, pyrometerSide: 'left' },
-        { id: 'b2', x: 900, y: 456, w: 150, pyrometerSide: 'right' }
+        { id: 'b1', x: 480, y: 486, w: 160, pyrometerSide: 'left' }
       ],
       kilns: [
         {
           id: 'k1',
-          x: 250,
+          x: 285,
           y: 500,
           zones: [
             { id: 'z1', label: 'Z1', targetColor: 'red', connectedColor: null, bridgeId: 'b1' }
           ]
-        },
-        {
-          id: 'k2',
-          x: 685,
-          y: 470,
-          zones: [
-            { id: 'z2', label: 'Z2', targetColor: 'blue', connectedColor: 'red', bridgeId: 'b2' }
-          ]
         }
       ],
       cores: [
-        { id: 'c1', x: 785, y: 422, kilnId: 'k1' },
-        { id: 'c2', x: 1210, y: 392, kilnId: 'k2' }
+        { id: 'c1', x: 860, y: 452, kilnId: 'k1' }
       ],
-      obstacles: [
-        { x: 165, y: 500, w: 36, h: 24, kind: 'block' },
-        { x: 1330, y: 440, w: 30, h: 24, kind: 'spikes' }
-      ],
-      beacon: { x: 1460, y: 440 }
+      obstacles: [],
+      beacon: { x: 1120, y: 500 }
     },
     {
       id: 2,
       name: 'Level 2: Twin Conduit Span',
       subtitle: 'Rotate or switch swapped filaments at Kiln 1 (Green & Yellow), then match Kiln 2 (Red).',
+      availableColors: ['red', 'blue', 'green', 'yellow'],
       worldWidth: 1960,
       windStrength: 0,
       spawn: { x: 75, y: 460 },
@@ -111,6 +100,7 @@
       id: 3,
       name: 'Level 3: Serac Cascade',
       subtitle: 'Regulate both dual-zone Kiln Stations across upper and lower glacier shelves.',
+      availableColors: ['red', 'blue', 'green', 'yellow'],
       worldWidth: 2220,
       windStrength: 20,
       spawn: { x: 70, y: 440 },
@@ -161,6 +151,7 @@
       id: 4,
       name: 'Level 4: Cryo-Thermal Lock',
       subtitle: 'Three Kiln Stations guard four bridges. Keep overheating down to save all four cores.',
+      availableColors: ['red', 'blue', 'green', 'yellow'],
       worldWidth: 2560,
       windStrength: 32,
       spawn: { x: 70, y: 460 },
@@ -222,6 +213,7 @@
       id: 5,
       name: 'Level 5: Summit Core Array',
       subtitle: 'Master all four filament colors across three multi-zone Kilns to unlock the Summit Beacon.',
+      availableColors: ['red', 'blue', 'green', 'yellow'],
       worldWidth: 2880,
       windStrength: 42,
       spawn: { x: 75, y: 455 },
