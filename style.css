@@ -49,7 +49,7 @@ body {
 
 .game-stage {
   position: relative;
-  width: min(100%, calc(100vh * 16 / 9));
+  width: min(100%, calc((100vh - 36px) * 16 / 9));
   aspect-ratio: 16 / 9;
   max-height: 100%;
   border-radius: 14px;

@@ -1121,6 +1121,8 @@
           c.collected = true;
           this.totalCoresCollected += 1;
           this.score += 150;
+          this.world.beacon.unlocked =
+            this.world.areAllCoresCollected() && this.world.areAllKilnsRegulated();
           this.sound.playPickup(false);
           this.particles.spawnIceShards(c.x, c.y, 14, '#8ef9ff');
           const count = this.world.cores.filter((item) => item.collected).length;
@@ -1179,6 +1181,7 @@
 
     _checkGoal() {
       const b = this.world.beacon;
+      b.unlocked = this.world.areAllCoresCollected() && this.world.areAllKilnsRegulated();
       const px = this.player.x + this.player.w * 0.5;
       if (Math.abs(px - b.x) >= 46 || Math.abs(this.player.y + this.player.h - b.y) >= 90) {
         return;

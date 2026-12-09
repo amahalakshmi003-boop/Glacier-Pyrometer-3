@@ -106,6 +106,7 @@
       this.fogTimer = 0;
       this.fogIntensity = this.fogEnabled ? 0.08 : 0;
       this.fogBanks = [];
+      this._cachedGrads = null;
 
       this._syncBridgesFromKilns();
       this._buildCrevasses();
@@ -620,15 +621,37 @@
       }
     }
 
-    renderBackdrop(ctx, cameraX, timeSec) {
-      const W = CONFIG.VIRTUAL_WIDTH;
+    _ensureCachedGradients(ctx) {
+      if (this._cachedGrads && this._cachedGrads.ctx === ctx) return this._cachedGrads;
       const H = CONFIG.VIRTUAL_HEIGHT;
 
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, CONFIG.THEME.SKY_TOP);
       sky.addColorStop(0.55, CONFIG.THEME.SKY_MID);
       sky.addColorStop(1, CONFIG.THEME.SKY_BOTTOM);
-      ctx.fillStyle = sky;
+
+      const aur0 = ctx.createLinearGradient(0, 73, 0, 213);
+      aur0.addColorStop(0, CONFIG.THEME.AURORA_A);
+      aur0.addColorStop(1, 'rgba(10, 38, 68, 0)');
+
+      const aur1 = ctx.createLinearGradient(0, 117, 0, 257);
+      aur1.addColorStop(0, CONFIG.THEME.AURORA_B);
+      aur1.addColorStop(1, 'rgba(10, 38, 68, 0)');
+
+      const mist = ctx.createLinearGradient(0, 360, 0, H);
+      mist.addColorStop(0, 'rgba(168, 230, 255, 0)');
+      mist.addColorStop(1, 'rgba(124, 206, 246, 0.16)');
+
+      this._cachedGrads = { ctx, sky, aur: [aur0, aur1], mist };
+      return this._cachedGrads;
+    }
+
+    renderBackdrop(ctx, cameraX, timeSec) {
+      const W = CONFIG.VIRTUAL_WIDTH;
+      const H = CONFIG.VIRTUAL_HEIGHT;
+      const grads = this._ensureCachedGradients(ctx);
+
+      ctx.fillStyle = grads.sky;
       ctx.fillRect(0, 0, W, H);
 
       for (const s of this.stars) {
@@ -652,10 +675,7 @@
         ctx.lineTo(0, baseY + 115);
         ctx.closePath();
 
-        const aurGrad = ctx.createLinearGradient(0, baseY - 25, 0, baseY + 115);
-        aurGrad.addColorStop(0, i === 0 ? CONFIG.THEME.AURORA_A : CONFIG.THEME.AURORA_B);
-        aurGrad.addColorStop(1, 'rgba(10, 38, 68, 0)');
-        ctx.fillStyle = aurGrad;
+        ctx.fillStyle = grads.aur[i];
         ctx.fill();
       }
       ctx.restore();
@@ -685,10 +705,7 @@
         }
       }
 
-      const mist = ctx.createLinearGradient(0, 360, 0, H);
-      mist.addColorStop(0, 'rgba(168, 230, 255, 0)');
-      mist.addColorStop(1, 'rgba(124, 206, 246, 0.16)');
-      ctx.fillStyle = mist;
+      ctx.fillStyle = grads.mist;
       ctx.fillRect(0, 360, W, H - 360);
     }
 
@@ -1218,14 +1235,14 @@
         ctx.restore();
 
         if (connMeta) {
-          ctx.save();
-          ctx.shadowColor = connMeta.color;
-          ctx.shadowBlur = 10 + Math.sin(timeSec * 5 + i) * 4;
+          ctx.fillStyle = connMeta.glow;
+          ctx.beginPath();
+          ctx.arc(zx, zy, 11 + Math.sin(timeSec * 5 + i) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
           ctx.fillStyle = connMeta.color;
           ctx.beginPath();
           ctx.arc(zx, zy, 8, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
         } else {
           ctx.strokeStyle = 'rgba(200, 235, 255, 0.45)';
           ctx.lineWidth = 1.5;
@@ -1346,9 +1363,12 @@
       ctx.stroke();
       ctx.restore();
 
-      const glowCol = c.melting ? '#ff5a6e' : '#74f5ff';
-      ctx.shadowColor = glowCol;
-      ctx.shadowBlur = 20;
+      // Lightweight translucent aura instead of shadowBlur
+      ctx.fillStyle = c.melting ? 'rgba(255, 90, 110, 0.24)' : 'rgba(116, 245, 255, 0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+
       const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
       coreGrad.addColorStop(0, '#ffffff');
       coreGrad.addColorStop(0.55, c.melting ? '#ff9d6e' : CONFIG.THEME.CORE_CYAN);
@@ -1362,7 +1382,6 @@
       ctx.lineTo(-12, 0);
       ctx.closePath();
       ctx.fill();
-      ctx.shadowBlur = 0;
 
       ctx.strokeStyle = 'rgba(10, 44, 74, 0.65)';
       ctx.lineWidth = 1.2;
@@ -1543,8 +1562,9 @@
       const spikes = 3;
       const stepW = o.w / spikes;
       ctx.save();
-      ctx.shadowColor = 'rgba(130, 232, 255, 0.5)';
-      ctx.shadowBlur = 8 + Math.sin(timeSec * 4) * 3;
+      const shimmerAlpha = 0.16 + Math.sin(timeSec * 4) * 0.06;
+      ctx.fillStyle = `rgba(130, 232, 255, ${shimmerAlpha})`;
+      ctx.fillRect(o.x, o.top + 4, o.w, o.h - 4);
       for (let i = 0; i < spikes; i++) {
         const sx = o.x + i * stepW;
         const grad = ctx.createLinearGradient(sx, o.top, sx, o.y);
