@@ -224,8 +224,8 @@
       const py2 = this.y + this.h - 2;
 
       for (const o of world.obstacles) {
-        if (o.kind !== 'spikes') continue;
-        if (px2 > o.x + 4 && px1 < o.x + o.w - 4 && py2 > o.top + 5 && py1 < o.y) {
+        if (o.kind !== 'spikes' && o.kind !== 'snowball') continue;
+        if (px2 > o.x + 4 && px1 < o.x + o.w - 4 && py2 > o.top + 4 && py1 < o.y) {
           return o;
         }
       }

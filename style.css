@@ -118,10 +118,15 @@ body {
 
 .integrity-wrap,
 .cores-wrap,
-.heat-wrap {
+.heat-wrap,
+.attempts-wrap {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.attempts-wrap.low .hud-mono {
+  color: #ff7082;
 }
 
 .hud-label {

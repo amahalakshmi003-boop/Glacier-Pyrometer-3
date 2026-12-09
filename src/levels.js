@@ -99,55 +99,65 @@
     },
     {
       id: 3,
-      name: 'Level 3: Serac Cascade',
-      subtitle: 'Regulate both dual-zone Kiln Stations across upper and lower glacier shelves.',
+      name: 'Level 3: Frozen Crossroads',
+      subtitle: 'Solve Z1 → Z2 → Z3 in sequence across interconnected ice bridges while dodging moving snowdrifts.',
       availableColors: ['red', 'blue', 'green', 'yellow'],
-      timeLimitSec: 110,
-      worldWidth: 2220,
-      windStrength: 20,
-      spawn: { x: 70, y: 440 },
+      timeLimitSec: 115,
+      maxMistakes: 3,
+      worldWidth: 2130,
+      windStrength: 18,
+      spawn: { x: 75, y: 450 },
       platforms: [
-        { id: 'p1', x: 0, y: 490, w: 380, h: 290, icicles: true },
-        { id: 'p2', x: 530, y: 430, w: 340, h: 350, icicles: true },
-        { id: 'p3', x: 1020, y: 520, w: 400, h: 260, icicles: false },
-        { id: 'p4', x: 1570, y: 440, w: 650, h: 340, icicles: true }
+        { id: 'p1', x: 0, y: 500, w: 350, h: 280, icicles: true },
+        { id: 'p2', x: 500, y: 495, w: 460, h: 285, icicles: true },
+        { id: 'p3_upper', x: 1120, y: 395, w: 480, h: 44, floating: true, icicles: true },
+        { id: 'p4_lower', x: 1120, y: 535, w: 480, h: 245, icicles: false },
+        { id: 'p5', x: 1750, y: 475, w: 380, h: 305, icicles: true }
       ],
       bridges: [
-        { id: 'b1', x: 380, y: 462, w: 150, pyrometerSide: 'left' },
-        { id: 'b2', x: 870, y: 478, w: 150, pyrometerSide: 'right' },
-        { id: 'b3', x: 1420, y: 482, w: 150, pyrometerSide: 'left' }
+        { id: 'b1', x: 350, y: 486, w: 150, pyrometerSide: 'left' },
+        { id: 'b2', x: 960, y: 425, w: 160, pyrometerSide: 'left' },
+        { id: 'b3', x: 960, y: 522, w: 160, pyrometerSide: 'right' },
+        { id: 'b4', x: 1600, y: 488, w: 150, pyrometerSide: 'left' }
       ],
       kilns: [
         {
           id: 'k1',
-          x: 245,
-          y: 490,
+          x: 215,
+          y: 500,
           zones: [
-            { id: 'z1', label: 'Z1', targetColor: 'blue', connectedColor: 'red', bridgeId: 'b1' },
-            { id: 'z2', label: 'Z2', targetColor: 'red', connectedColor: null, bridgeId: 'b2' }
+            { id: 'z1', label: 'Z1', targetColor: 'yellow', connectedColor: null, bridgeId: 'b1' }
           ]
         },
         {
           id: 'k2',
-          x: 1190,
-          y: 520,
+          x: 645,
+          y: 495,
           zones: [
-            { id: 'z3', label: 'Z3', targetColor: 'yellow', connectedColor: 'green', bridgeId: 'b3' },
-            { id: 'z4', label: 'Z4', targetColor: 'green', connectedColor: 'yellow', bridgeId: null }
+            { id: 'z2', label: 'Z2', targetColor: 'green', connectedColor: 'red', bridgeId: 'b2', requiresZone: 'z1' }
+          ]
+        },
+        {
+          id: 'k3',
+          x: 1495,
+          y: 395,
+          zones: [
+            { id: 'z3', label: 'Z3', targetColor: 'blue', connectedColor: null, bridgeIds: ['b3', 'b4'], requiresZone: 'z2' }
           ]
         }
       ],
       cores: [
-        { id: 'c1', x: 700, y: 382, kilnId: 'k1' },
-        { id: 'c2', x: 1325, y: 472, kilnId: 'k2' },
-        { id: 'c3', x: 1810, y: 392, kilnId: 'k2' }
+        { id: 'c1', x: 895, y: 447, kilnId: 'k1' },
+        { id: 'c2', x: 1360, y: 347, kilnId: 'k2' },
+        { id: 'c3', x: 1485, y: 487, kilnId: 'k3' }
       ],
       obstacles: [
-        { x: 780, y: 430, w: 30, h: 24, kind: 'spikes' },
-        { x: 1690, y: 440, w: 40, h: 34, kind: 'block' },
-        { x: 1935, y: 440, w: 30, h: 24, kind: 'spikes' }
+        { x: 1165, y: 535, w: 36, h: 34, kind: 'block' },
+        { x: 760, y: 495, w: 30, h: 30, kind: 'snowball', minX: 720, maxX: 865, speed: 85 },
+        { x: 1220, y: 395, w: 28, h: 28, kind: 'snowball', minX: 1155, maxX: 1315, speed: 95 },
+        { x: 1310, y: 535, w: 32, h: 30, kind: 'snowball', minX: 1235, maxX: 1425, speed: 105 }
       ],
-      beacon: { x: 2060, y: 440 }
+      beacon: { x: 1960, y: 475 }
     },
     {
       id: 4,

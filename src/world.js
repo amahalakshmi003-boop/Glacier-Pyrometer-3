@@ -74,7 +74,9 @@
 
       this.obstacles = (this.level.obstacles || []).map((o) => ({
         ...o,
-        top: o.y - o.h
+        top: o.y - o.h,
+        dir: 1,
+        spin: 0
       }));
 
       this.beacon = {
@@ -124,8 +126,9 @@
             if (z.connectedColor !== null) mismatchCount += 1;
           }
 
-          if (z.bridgeId) {
-            const b = this.bridges.find((item) => item.id === z.bridgeId);
+          const bridgeList = z.bridgeIds || (z.bridgeId ? [z.bridgeId] : []);
+          for (const bId of bridgeList) {
+            const b = this.bridges.find((item) => item.id === bId);
             if (b) {
               b.targetColor = z.targetColor;
               b.connectedColor = z.connectedColor;
@@ -133,7 +136,6 @@
               b.tempC = z.tempC;
               b.tempState = z.tempState;
               if (b.state !== 'collapsed') {
-                // Bridge is solid only when filament matches AND temperature is within safe limit
                 b.state = matched && z.tempC <= CONFIG.KILN.MAX_SAFE_TEMP_C ? 'solid' : 'unstable';
                 if (b.state === 'solid') b.crackProgress = 0;
               }
@@ -148,8 +150,25 @@
       }
     }
 
+    isZoneLocked(zone) {
+      if (!zone || !zone.requiresZone) return { locked: false, reqLabel: '' };
+      const req = this.getAllZones().find((z) => z.id === zone.requiresZone);
+      if (req && !req.matched) {
+        return { locked: true, reqLabel: req.label };
+      }
+      return { locked: false, reqLabel: '' };
+    }
+
     connectFilamentToZone(kiln, zone, color) {
       if (!kiln || !zone) return { ok: false, reason: 'NO ZONE SELECTED' };
+      const lockInfo = this.isZoneLocked(zone);
+      if (lockInfo.locked) {
+        return {
+          ok: false,
+          locked: true,
+          reason: `SEQUENCE LOCKED — SOLVE ${lockInfo.reqLabel} FIRST`
+        };
+      }
       if (zone.connectedColor === color) {
         return {
           ok: false,
@@ -169,8 +188,9 @@
 
       this._syncBridgesFromKilns();
 
-      if (zone.bridgeId) {
-        const b = this.bridges.find((item) => item.id === zone.bridgeId);
+      const bridgeList = zone.bridgeIds || (zone.bridgeId ? [zone.bridgeId] : []);
+      for (const bId of bridgeList) {
+        const b = this.bridges.find((item) => item.id === bId);
         if (b) b.pulseFlash = 1;
       }
 
@@ -191,6 +211,15 @@
 
     rotateKilnConnections(kiln) {
       if (!kiln || kiln.zones.length === 0) return { ok: false, reason: 'NO KILN ZONES' };
+      const firstLocked = kiln.zones.find((z) => this.isZoneLocked(z).locked);
+      if (firstLocked) {
+        const lockInfo = this.isZoneLocked(firstLocked);
+        return {
+          ok: false,
+          locked: true,
+          reason: `SEQUENCE LOCKED — SOLVE ${lockInfo.reqLabel} FIRST`
+        };
+      }
 
       if (kiln.zones.length >= 2) {
         const colors = kiln.zones.map((z) => z.connectedColor);
@@ -218,8 +247,9 @@
         } else {
           z.playerMismatched = false;
         }
-        if (z.bridgeId) {
-          const b = this.bridges.find((item) => item.id === z.bridgeId);
+        const bridgeList = z.bridgeIds || (z.bridgeId ? [z.bridgeId] : []);
+        for (const bId of bridgeList) {
+          const b = this.bridges.find((item) => item.id === bId);
           if (b) b.pulseFlash = 1;
         }
       }
@@ -323,7 +353,8 @@
     _findZoneForBridge(bridgeId) {
       for (const k of this.kilns) {
         for (const z of k.zones) {
-          if (z.bridgeId === bridgeId) return { kiln: k, zone: z };
+          const bridgeList = z.bridgeIds || (z.bridgeId ? [z.bridgeId] : []);
+          if (bridgeList.includes(bridgeId)) return { kiln: k, zone: z };
         }
       }
       return null;
@@ -441,6 +472,22 @@
 
       for (const b of this.bridges) {
         if (b.pulseFlash > 0) b.pulseFlash = Math.max(0, b.pulseFlash - dt * 2.5);
+      }
+
+      // Moving snow obstacles patrol
+      if (isGameplayActive) {
+        for (const o of this.obstacles) {
+          if (o.kind !== 'snowball') continue;
+          o.x += o.dir * o.speed * dt;
+          o.spin += o.dir * dt * 4.5;
+          if (o.x <= o.minX) {
+            o.x = o.minX;
+            o.dir = 1;
+          } else if (o.x + o.w >= o.maxX) {
+            o.x = o.maxX - o.w;
+            o.dir = -1;
+          }
+        }
       }
 
       // Per-zone Kiln temperature update
@@ -788,35 +835,37 @@
       ctx.save();
       for (const k of this.kilns) {
         for (const z of k.zones) {
-          if (!z.bridgeId) continue;
-          const b = this.bridges.find((item) => item.id === z.bridgeId);
-          if (!b) continue;
+          const bridgeList = z.bridgeIds || (z.bridgeId ? [z.bridgeId] : []);
+          for (const bId of bridgeList) {
+            const b = this.bridges.find((item) => item.id === bId);
+            if (!b) continue;
 
-          const startX = k.x;
-          const startY = k.y + 12;
-          const endX = b.pyrometerSide === 'right' ? b.x + b.w + 18 : b.x - 18;
-          const endY = b.y + 8;
-          const midY = Math.max(startY, endY) + 26;
+            const startX = k.x;
+            const startY = k.y + 12;
+            const endX = b.pyrometerSide === 'right' ? b.x + b.w + 18 : b.x - 18;
+            const endY = b.y + 8;
+            const midY = Math.max(startY, endY) + 26;
 
-          const filColor = z.connectedColor
-            ? CONFIG.PYROMETER.FILAMENTS[z.connectedColor].color
-            : '#5caad4';
+            const filColor = z.connectedColor
+              ? CONFIG.PYROMETER.FILAMENTS[z.connectedColor].color
+              : '#5caad4';
 
-          ctx.strokeStyle = z.matched
-            ? 'rgba(104, 236, 255, 0.8)'
-            : z.connectedColor
-            ? filColor
-            : 'rgba(92, 170, 212, 0.35)';
-          ctx.lineWidth = z.matched ? 3.2 : 2.4;
-          ctx.setLineDash([8, 6]);
-          ctx.lineDashOffset = -timeSec * (z.matched ? 24 : 12);
+            ctx.strokeStyle = z.matched
+              ? 'rgba(104, 236, 255, 0.8)'
+              : z.connectedColor
+              ? filColor
+              : 'rgba(92, 170, 212, 0.35)';
+            ctx.lineWidth = z.matched ? 3.2 : 2.4;
+            ctx.setLineDash([8, 6]);
+            ctx.lineDashOffset = -timeSec * (z.matched ? 24 : 12);
 
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.lineTo(startX, midY);
-          ctx.lineTo(endX, midY);
-          ctx.lineTo(endX, endY);
-          ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(startX, midY);
+            ctx.lineTo(endX, midY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+          }
         }
       }
       ctx.restore();
@@ -1107,7 +1156,20 @@
           ctx.setLineDash([]);
         }
 
-        if (z.matched) {
+        const lockInfo = this.isZoneLocked(z);
+        if (lockInfo.locked) {
+          ctx.fillStyle = '#254a6b';
+          ctx.strokeStyle = '#9acde8';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(zx - 19, zy - 30, 38, 13, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#dff5ff';
+          ctx.font = 'bold 8px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`REQ ${lockInfo.reqLabel}`, zx, zy - 21);
+        } else if (z.matched) {
           ctx.fillStyle = '#4ce89f';
           ctx.beginPath();
           ctx.arc(zx + 12, zy - 12, 6, 0, Math.PI * 2);
@@ -1261,6 +1323,32 @@
     }
 
     _drawObstacle(ctx, o, timeSec) {
+      if (o.kind === 'snowball') {
+        const cx = o.x + o.w * 0.5;
+        const cy = o.top + o.h * 0.5;
+        const r = o.w * 0.5;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(o.spin || 0);
+
+        const grad = ctx.createRadialGradient(-r * 0.25, -r * 0.25, 2, 0, 0, r);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.65, '#baeaff');
+        grad.addColorStop(1, '#4ea3d1');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.58, 0.2, 2.2);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
       if (o.kind === 'block') {
         const grad = ctx.createLinearGradient(0, o.top, 0, o.y);
         grad.addColorStop(0, '#8fe2ff');

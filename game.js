@@ -31,6 +31,8 @@
         hudCores: document.getElementById('hud-cores'),
         hudPeakTemp: document.getElementById('hud-peak-temp'),
         hudTempState: document.getElementById('hud-temp-state'),
+        hudAttemptsWrap: document.getElementById('hud-attempts-wrap'),
+        hudAttempts: document.getElementById('hud-attempts'),
         hudZoneMeters: document.getElementById('hud-zone-meters'),
         pyroPill: document.getElementById('pyrometer-pill'),
         pyroTemp: document.getElementById('pyro-temp'),
@@ -99,6 +101,7 @@
       this.levelIndex = 0;
       this.score = 0;
       this.totalCoresCollected = 0;
+      this.mistakesUsed = 0;
       this.timeRemainingSec = 120;
       this.selectedColor = 'red'; // 'red' | 'blue' | 'green' | 'yellow'
       this.cameraX = 0;
@@ -455,9 +458,30 @@
         this.sound.playInvalid();
         this.particles.spawnIceShards(kiln.x, kiln.y - 96, 10, '#ff5a6e');
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, `✕ MISMATCH · HEAT +`, '#ff5a6e');
-        this._showToast(res.message, 'invalid');
+        this._recordMistake(res.message);
       }
       this._syncHUD();
+    }
+
+    _recordMistake(baseMessage) {
+      const limit = this.world?.level?.maxMistakes;
+      if (!limit) {
+        this._showToast(baseMessage, 'invalid');
+        return;
+      }
+
+      this.mistakesUsed += 1;
+      const left = Math.max(0, limit - this.mistakesUsed);
+      if (left <= 0) {
+        this.sound.playDamage();
+        this._showEndScreen(
+          false,
+          `Too many incorrect filament alignments (${limit} max)! Match zones in sequence (Z1 → Z2 → Z3).`,
+          'Attempt Limit Reached!'
+        );
+        return;
+      }
+      this._showToast(`${baseMessage} (${left} ERR LEFT)`, 'invalid');
     }
 
     _rotateKiln(kiln) {
@@ -478,6 +502,10 @@
         this.particles.spawnIceShards(kiln.x, kiln.y - 96, 14, '#4ce89f');
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ KILN REGULATED!', '#4ce89f');
         this._showToast(res.message, 'matched');
+      } else if (kiln.zones.length === 1 && kiln.mismatchCount > 0) {
+        this.sound.playInvalid();
+        this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ MISMATCH · HEAT +', '#ff5a6e');
+        this._recordMistake(res.message);
       } else {
         this.sound.playSelect();
         this.world.spawnFloatingText(kiln.x, kiln.y - 126, '↻ ROTATED', '#90f7ff');
@@ -591,6 +619,7 @@
       this.player = new Explorer(lvl.spawn.x, lvl.spawn.y);
       this.player.activeFilament = this.selectedColor;
       this.player.integrity = resetIntegrity ? CONFIG.PLAYER.MAX_INTEGRITY : Math.max(1, prevIntegrity);
+      this.mistakesUsed = 0;
       this.timeRemainingSec = lvl.timeLimitSec || 120;
       this.cameraX = 0;
       this.particles = new ParticleSystem();
@@ -763,12 +792,12 @@
         return;
       }
 
-      const hitSpike = this.player.checkSpikeCollision(this.world);
-      if (hitSpike) {
+      const hitHazard = this.player.checkSpikeCollision(this.world);
+      if (hitHazard) {
         this.player.vy = -340;
         this.player.vx = -this.player.facing * 170;
-        this.particles.spawnIceShards(hitSpike.x + hitSpike.w * 0.5, hitSpike.top + 8, 10, '#9be8ff');
-        this._damagePlayer(false, 'FROST SPIKE HIT');
+        this.particles.spawnIceShards(hitHazard.x + hitHazard.w * 0.5, hitHazard.top + 8, 10, '#9be8ff');
+        this._damagePlayer(false, hitHazard.kind === 'snowball' ? 'SNOWBALL IMPACT' : 'FROST SPIKE HIT');
       }
     }
 
@@ -890,6 +919,16 @@
       this.ui.hudTempState.textContent =
         peakState === 'critical' ? 'CRITICAL' : peakState === 'warning' ? 'WARNING' : 'SAFE';
       this.ui.hudTempState.className = `temp-badge state-${peakState}`;
+
+      const limit = this.world.level.maxMistakes;
+      if (limit) {
+        const left = Math.max(0, limit - this.mistakesUsed);
+        this.ui.hudAttemptsWrap.classList.remove('hidden');
+        this.ui.hudAttemptsWrap.classList.toggle('low', left <= 1);
+        this.ui.hudAttempts.textContent = `${left}/${limit}`;
+      } else {
+        this.ui.hudAttemptsWrap.classList.add('hidden');
+      }
 
       // Update per-zone temperature meters on HUD
       const rangeSpan = CONFIG.KILN.MAX_TEMP_C - CONFIG.KILN.MIN_TEMP_C;
